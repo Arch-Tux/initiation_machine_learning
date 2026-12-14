@@ -1,1 +1,32 @@
-# initiation_machine_learning
+# Estimation immobilière — Paris (DVF)
+
+Projet de machine learning de bout en bout : prédiction du prix de vente d'un bien
+(maison ou appartement) à Paris à partir des données DVF, avec un pipeline automatisé
+**nouvelles données → réentraînement → redéploiement** déclenché par GitHub Actions.
+
+Énoncé : `Exercice_ML_Estimation_Immobiliere.pdf`
+
+## Structure
+
+```
+config.yaml          configuration centrale (zone, filtres, seuils, modèles)
+src/                 scripts du pipeline (download, quality, preprocess, train, evaluate, package, pipeline)
+app/                 application Flask (formulaire + API /predict)
+notebooks/           analyse exploratoire (EDA)
+tests/               tests
+data/raw/            DVF brutes (non versionnées)
+data/processed/      jeu nettoyé
+data/incoming/       nouveaux lots de données → déclenchent le pipeline
+data/archive/        lots déjà traités
+models/              modèles versionnés (v1, v2, …) + registry.json
+reports/             rapports qualité et métriques
+.github/workflows/   workflow CI du pipeline automatisé
+```
+
+## Installation
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```

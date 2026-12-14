@@ -1,0 +1,50 @@
+# Configuration centrale du projet (lue par tous les scripts de src/)
+
+zone:
+  name: Paris
+  departement: "75"
+
+data:
+  # Index des fichiers DVF géolocalisés (un CSV par année et par département)
+  dvf_base_url: https://files.data.gouv.fr/geo-dvf/latest/csv
+  n_years: 5               # nombre d'années les plus récentes à télécharger
+  raw_dir: data/raw
+  processed_dir: data/processed
+  incoming_dir: data/incoming
+  archive_dir: data/archive
+
+filters:
+  nature_mutation: Vente
+  type_local: [Maison, Appartement]
+
+cleaning:
+  # Bornes "physiques" (valeurs aberrantes évidentes)
+  min_surface: 9           # m², surface minimale habitable légale
+  max_surface: 1000
+  min_price: 10000         # €
+  # Outliers de prix au m², par type de bien (percentiles)
+  price_m2_low_pct: 0.01
+  price_m2_high_pct: 0.99
+
+split:
+  method: chronological
+  test_months: 6           # les 6 derniers mois servent de jeu de test
+
+model:
+  random_state: 42
+  log_target: true
+  random_forest:
+    n_estimators: 200
+    max_depth: 20
+    min_samples_leaf: 3
+    n_jobs: -1
+
+deployment:
+  # Le nouveau modèle est déployé si son RMSE n'est pas pire que celui
+  # du modèle en prod de plus de `tolerance` (5 % = 0.05)
+  tolerance: 0.05
+
+paths:
+  models_dir: models
+  registry: models/registry.json
+  reports_dir: reports
