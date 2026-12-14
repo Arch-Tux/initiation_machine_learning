@@ -15,3 +15,6 @@ data/raw/*
 .DS_Store
 .vscode/
 .idea/
+
+# Claude Code : réglages personnels (le réglage partagé .claude/settings.json est versionné)
+.claude/settings.local.json
