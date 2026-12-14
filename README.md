@@ -30,3 +30,12 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
+
+## Données
+
+```bash
+python -m src.download          # DVF géolocalisées Paris (75), 5 dernières années → data/raw/
+python -m src.download --force  # re-télécharger
+```
+
+Source : [DVF géolocalisées](https://files.data.gouv.fr/geo-dvf/latest/csv/) (data.gouv.fr).
