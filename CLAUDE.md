@@ -1,0 +1,134 @@
+# CLAUDE.md : plan commun du projet
+
+Ce fichier est lu automatiquement par Claude Code au début de chaque session.
+Il contient **le plan que tout le groupe suit**. Il sert aussi de référence pour les membres
+du groupe qui n'utilisent pas Claude.
+**Si un choix change, on met à jour ce fichier dans la même branche que le changement.**
+
+## Le projet
+
+TP « Estimation immobilière » (énoncé : `Exercice_ML_Estimation_Immobiliere.pdf`).
+
+- **Phase A** : prédire le prix de vente d'une maison ou d'un appartement à partir des données DVF,
+  puis servir le modèle dans une app Flask.
+- **Phase B** : un nouveau lot de données déposé dans `data/incoming/` déclenche automatiquement
+  (GitHub Actions) les étapes qualité → prétraitement → réentraînement → évaluation → modèle
+  versionné → redéploiement, sans aucune étape manuelle.
+
+## Décisions déjà prises (ne pas les remettre en cause sans en parler au groupe)
+
+| Sujet | Décision |
+|---|---|
+| Zone | **Paris (département 75)** uniquement |
+| Données | DVF géolocalisées, les 5 dernières années de l'index `geo-dvf/latest` (2021 → 2025) |
+| Environnement | Travail **en local** (venv Python 3.10). Pas de Colab. Les notebooks servent uniquement à l'EDA. |
+| Code | Toute la logique est dans des scripts `src/*.py` lançables avec `python -m src.<module>` |
+| Configuration | Tous les paramètres (seuils, chemins, hyperparamètres) sont dans `config.yaml`, jamais en dur dans le code |
+| Modèles | **Deux modèles séparés** (Maison, Appartement). Pour chacun : une baseline LinearRegression et un RandomForest. Métriques : RMSE, MAE, R² |
+| Cible | `valeur_fonciere`, apprise en log (`log_target: true`) |
+| Split | **Chronologique** : les 6 derniers mois forment le jeu de test |
+| Déclencheur Phase B | **GitHub Actions** sur un push dans `data/incoming/**` (+ lancement manuel) |
+| Règle de déploiement | Le nouveau modèle n'est déployé que si son RMSE n'est pas pire de plus de 5 % que celui du modèle en prod |
+| Langue | Code, commentaires, commits et rapport en **français** |
+
+## Règles Git (importantes)
+
+1. **Une branche par partie** : `feature/<partie>` créée depuis un `main` à jour.
+   On ne commite jamais directement sur `main`.
+2. On **pousse chaque branche** sur GitHub et **on ne la supprime jamais** (traçabilité).
+3. Fusion dans `main` avec `git merge --no-ff feature/<partie>` (ou une PR), pour que chaque partie
+   apparaisse comme un commit de fusion dans l'historique.
+4. **Aucune mention de Claude** dans les commits ni dans les PR (pas de `Co-Authored-By: Claude`).
+   C'est configuré pour tout le monde dans `.claude/settings.json`. Ne pas modifier cette config.
+5. Ne jamais versionner `data/raw/` (fichiers re-téléchargeables) ni `.venv/`.
+6. Avant de commencer une partie : `git checkout main && git pull`, puis créer la branche.
+
+## Plan et avancement
+
+Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche de la partie).
+
+| # | Branche | Contenu | Statut |
+|---|---|---|---|
+| 1 | `feature/setup` | requirements.txt, config.yaml, .gitignore, arborescence, README | ✅ fusionnée |
+| 2 | `feature/data-download` | `src/config.py`, `src/download.py` | ✅ fusionnée |
+| 2b | `feature/team-guide` | ce fichier + `.claude/settings.json` | 🔄 en cours |
+| 3 | `feature/eda` | `notebooks/01_eda.ipynb` | ⏳ à faire |
+| 4 | `feature/preprocessing` | `src/quality.py`, `src/preprocess.py`, `data/processed/base.parquet` | ⏳ |
+| 5 | `feature/modeling` | `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/` | ⏳ |
+| 6 | `feature/app-v1` | App Flask (`app/`) + tests (`tests/`) | ⏳ |
+| 7 | `feature/pipeline` | `src/pipeline.py` (orchestrateur) | ⏳ |
+| 8 | `feature/ci-workflow` | `.github/workflows/pipeline.yml` | ⏳ |
+| 9 | `feature/data-v2` | `src/generate_v2.py` + push du lot v2 (preuve Phase B) | ⏳ |
+| 10 | `feature/report` | Rapport final + captures | ⏳ |
+
+Le workflow CI (partie 8) doit être fusionné dans `main` **avant** le push du lot v2 (partie 9).
+
+## Détail des parties restantes
+
+### 3. EDA (`notebooks/01_eda.ipynb`)
+- Charger les 5 fichiers `data/raw/dvf_<année>_75.csv.gz`.
+- Décrire le jeu : nombre de lignes et de colonnes, types, taux de valeurs manquantes par colonne.
+- Distributions du prix et des surfaces, Maison vs Appartement, prix au m² par arrondissement
+  (`code_postal`), carte lat/lon.
+- Repérer le problème des **mutations multi-lignes** : une vente = plusieurs lignes qui partagent le
+  même `id_mutation` (appartement + cave + parking), et `valeur_fonciere` est répétée sur chacune.
+- Finir par une synthèse qualité qui justifie les règles de nettoyage de la partie 4.
+
+### 4. Prétraitement (`src/quality.py`, `src/preprocess.py`)
+- Filtres : `nature_mutation == "Vente"`, `type_local ∈ {Maison, Appartement}`.
+- Mutations : grouper par `id_mutation` et **ne garder que les ventes d'un seul logement**.
+- Retirer les prix ou surfaces manquants ou nuls, appliquer les bornes de `config.yaml`, puis retirer
+  les outliers de prix au m² (percentiles 1 % – 99 % par type de bien).
+- Features : surface, nombre de pièces, surface du terrain, code postal, lat/lon, année et mois,
+  **prix au m² de référence par code postal calculé sur le jeu d'entraînement uniquement**
+  (sinon il y a une fuite de données).
+- `quality.py` : vérifie le schéma, les manquants et les outliers, écrit `reports/quality_<version>.json`,
+  et **sort avec une erreur** si le schéma n'est pas bon (c'est la porte de qualité du CI).
+- Sortie : `data/processed/base.parquet` (**versionné**, pour que le CI puisse réentraîner sans
+  re-télécharger).
+- L'actualisation INSEE est optionnelle et repoussée (à mentionner dans le rapport).
+
+### 5. Modélisation (`src/train.py`, `src/evaluate.py`, `src/package.py`)
+- Pour chaque type : LinearRegression (baseline) et RandomForest (paramètres dans `config.yaml`).
+- Sauvegarde avec `joblib` (compressé), en gardant chaque fichier bien sous 100 Mo (limite de GitHub).
+- `models/v<N>/` contient les modèles, les objets de prétraitement et `metrics.json`.
+- `models/registry.json` contient la liste des versions et `"current"` (la version servie par l'app).
+- Paris compte peu de maisons : le modèle Maison a donc peu de données. Le documenter.
+
+### 6. App Flask (`app/`)
+- Formulaire (type, surface, pièces, terrain, code postal) → prix estimé, plus une API JSON `POST /predict`.
+- L'app charge la version `current` de `models/registry.json` et affiche la version et les métriques.
+- Lancement : `flask --app app/app run`.
+
+### 7–9. Pipeline automatisé
+- `python -m src.pipeline` enchaîne ingestion → qualité → prétraitement → entraînement → évaluation
+  → packaging.
+- Workflow GitHub Actions :
+  1. récupérer le dépôt, installer Python et les dépendances ;
+  2. lancer le pipeline ;
+  3. appliquer la porte de qualité et la porte de déploiement ;
+  4. créer `models/v<N+1>`, déplacer le lot traité vers `data/archive/` ;
+  5. faire un commit automatique (bot) ;
+  6. publier les rapports comme artefacts du workflow.
+- Lot v2 : des transactions DVF **mises de côté**, absentes du lot v1, avec le même schéma, déposées
+  dans `data/incoming/batch_v2.csv`.
+- Preuves pour le rapport : logs du run CI, durée, métriques v1 vs v2, même entrée prédite par v1 et par v2.
+
+## Commandes utiles
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python -m src.download              # données brutes → data/raw/
+```
+(compléter cette liste au fur et à mesure : preprocess, pipeline, app, tests…)
+
+## Consignes pour Claude
+
+- Lire ce fichier et l'état de `git log` / `git branch -a` avant de proposer quoi que ce soit.
+- Respecter le plan et les décisions ci-dessus. Si quelque chose semble devoir changer, le proposer
+  à l'utilisateur au lieu de l'appliquer directement.
+- Travailler uniquement sur la branche de la partie en cours, pousser la branche, puis s'arrêter pour
+  que l'utilisateur relise et fusionne.
+- Ne jamais ajouter d'attribution à Claude dans un commit ou une PR.
+- Mettre à jour le tableau « Plan et avancement » et les « Commandes utiles » à la fin de chaque partie.
