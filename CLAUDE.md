@@ -31,7 +31,8 @@ TP « Estimation immobilière » (énoncé : `Exercice_ML_Estimation_Immobiliere
 | Locaux commerciaux | Les ventes qui contiennent aussi un `Local industriel. commercial ou assimilé` sont **exclues** (valeur foncière gonflée par le commerce). Choix du 15/12/2026. |
 | Prix de référence | Prix au m² médian **par section cadastrale** (`id_parcelle[:10]`), calculé sur le train uniquement, repli sur la médiane globale sous `ref_min_sales` (10) ventes. Choix du 15/12/2026. |
 | Features | surface, pièces, **nombre de dépendances** (cave, parking : leur prix est inclus dans la vente), lat/lon, année, mois, code postal, prix de référence de la section (liste dans `config.yaml`) |
-| Modèles | **Un seul type de bien** (Appartement) : une baseline LinearRegression et un RandomForest. Métriques : RMSE, MAE, R² |
+| Modèles | **Un seul type de bien** (Appartement) : une baseline LinearRegression (surface et prix de référence en log, relation log-log de l'EDA) et un RandomForest. Métriques : RMSE, MAE, R² (+ MAPE, IC bootstrap) |
+| Modèle servi | Celui qui a le meilleur RMSE moyen en **validation croisée temporelle sur le train** (`model.selection: cv`) ; le test ne sert qu'à l'évaluation finale et à la porte de déploiement |
 | Cible | `valeur_fonciere`, apprise en log (`log_target: true`) |
 | Split | **Chronologique** : les 6 derniers mois (1er semestre 2026) forment le jeu de test |
 | Déclencheur Phase B | **GitHub Actions** sur un push dans `data/incoming/**` (+ lancement manuel) |
@@ -66,7 +67,7 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 | 2f | `feature/reste-a-faire` | `docs/RESTE_A_FAIRE.md` (liste des tâches restantes) | ✅ terminée |
 | 3 | `feature/eda` | `notebooks/01_eda.ipynb`, figures `reports/figures/eda_*.png` | ✅ fusionnée |
 | 4 | `feature/preprocessing` | `src/quality.py`, `src/preprocess.py`, `src/features.py`, `data/processed/base.parquet` | ✅ terminée |
-| 5 | `feature/modeling` | `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/` | ⏳ |
+| 5 | `feat-finish-project` | `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/` | ✅ terminée |
 | 6 | `feature/flask-app` | App Flask (`app/`, `run.py`) + tests (`tests/`) | 🟡 en cours (interface faite, modèle à brancher, UI à adapter à Limoges) |
 | 7 | `feature/pipeline` | `src/pipeline.py` (orchestrateur) | ⏳ à confirmer |
 | 8 | `feature/ci-workflow` | `.github/workflows/pipeline.yml` | ⏳ à confirmer |
@@ -132,6 +133,9 @@ pip install -r requirements.txt
 python -m src.download              # données brutes Limoges → data/raw/ (déjà dans le dépôt : inutile après un git pull)
 python -m src.preprocess --version v1   # nettoyage + split + features → data/processed/base.parquet, reports/preprocess_v1.json
 python -m src.quality --version v1      # porte de qualité → reports/quality_v1.json (code de sortie 1 si KO)
+python -m src.train                     # LinearRegression + RandomForest, CV temporelle → models/staging/
+python -m src.evaluate                  # métriques de test, importances, porte de déploiement → models/staging/metrics.json
+python -m src.package                   # models/staging → models/v<N>/ + models/registry.json
 python -m pytest -q                     # tests
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb   # ré-exécuter l'EDA (régénère reports/figures/)
 python run.py                       # lancer l'app Flask (http://127.0.0.1:5000)

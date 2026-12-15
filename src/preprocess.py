@@ -191,8 +191,11 @@ def run(cfg: dict, version: str | None = None, extra_files: list[Path] | None = 
     log.info("Écrit %s (%d lignes : %d train, %d test)", out.relative_to(chemin(".")),
              resume["nb_lignes"], resume["nb_train"], resume["nb_test"])
 
-    rapport = chemin(cfg["paths"]["reports_dir"]) / f"preprocess_{version or 'courant'}.json"
-    rapport.write_text(json.dumps(resume, ensure_ascii=False, indent=2), encoding="utf-8")
+    # Résumé du dernier prétraitement (versionné avec base.parquet, repris dans models/v<N>/metrics.json)
+    texte = json.dumps(resume, ensure_ascii=False, indent=2)
+    (out.parent / "preprocess.json").write_text(texte, encoding="utf-8")
+    if version:
+        (chemin(cfg["paths"]["reports_dir"]) / f"preprocess_{version}.json").write_text(texte, encoding="utf-8")
     return resume
 
 

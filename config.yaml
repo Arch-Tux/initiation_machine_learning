@@ -83,11 +83,19 @@ model:
   random_state: 42
   log_target: true
   cv_folds: 5              # validation croisée temporelle (TimeSeriesSplit) sur le train
+  linear_regression:
+    # Variables passées en log pour la baseline : la relation prix / surface est linéaire en log-log (EDA).
+    # Sans ça, exp(prédiction) explose pour les grandes surfaces.
+    log_features: [surface_reelle_bati, prix_m2_ref_section]
   random_forest:
     n_estimators: 200
     max_depth: 20
     min_samples_leaf: 3
     n_jobs: -1
+  # Choix du modèle servi : "cv" = meilleur RMSE moyen en validation croisée temporelle sur le train
+  # (le test ne sert qu'à l'évaluation finale), "test" = meilleur RMSE sur le test
+  selection: cv
+  bootstrap: 1000          # tirages pour les intervalles de confiance des métriques de test
   permutation_repeats: 5   # importance des variables par permutation (sur le test)
   interval_quantiles: [0.1, 0.9]   # fourchette d'estimation (quantiles du ratio réel / prédit sur le test)
 

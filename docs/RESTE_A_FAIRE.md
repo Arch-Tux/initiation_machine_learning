@@ -13,7 +13,7 @@
 | 3 | EDA (`notebooks/01_eda.ipynb` + figures `reports/figures/eda_*.png`) | ✅ fait |
 | 6 | App Flask : l'interface existe, mais `/predict` renvoie 110 000 € en dur et l'UI vise encore la Seine-et-Marne | 🟡 commencée |
 | 4 | Prétraitement + qualité : 7 367 ventes (6 761 train, 606 test) | ✅ fait |
-| 5 | Modélisation | ❌ pas commencée |
+| 5 | Modélisation : `models/v1/` (Random Forest servi, RMSE test ≈ 30 000 €, MAPE ≈ 21 %) | ✅ fait |
 
 Chiffres clés de l'EDA (utiles pour la suite) :
 - ≈ **7 470 ventes d'appartements** après nettoyage, dont ≈ **630** dans les 6 derniers mois (jeu de test ≈ 1er semestre 2026) ;
@@ -93,15 +93,27 @@ coordonnées retirées, et les percentiles P1–P99 sont calculés sur le train 
 
 Fichiers : `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/`, `models/registry.json`.
 
-- [ ] Entraîner une **LinearRegression** (baseline) et un **RandomForest** (hyperparamètres de `config.yaml`).
-- [ ] Cible en log (`log_target: true`) : entraîner sur `log(prix)`, revenir en euros pour les métriques.
-- [ ] Calculer **RMSE, MAE, R²** sur le test, pour les deux modèles ; écrire `models/v1/metrics.json`.
-- [ ] Sauvegarder avec `joblib` (compressé) le modèle **et** les objets de prétraitement
+- [x] Entraîner une **LinearRegression** (baseline) et un **RandomForest** (hyperparamètres de `config.yaml`).
+- [x] Cible en log (`log_target: true`) : entraîner sur `log(prix)`, revenir en euros pour les métriques.
+- [x] Calculer **RMSE, MAE, R²** sur le test, pour les deux modèles ; écrire `models/v1/metrics.json`.
+- [x] Sauvegarder avec `joblib` (compressé) le modèle **et** les objets de prétraitement
       (table des prix de référence, liste des features…) ; chaque fichier bien sous 100 Mo.
-- [ ] Créer `models/registry.json` : liste des versions + `"current": "v1"`.
-- [ ] Documenter la petite taille du jeu (≈ 7 470 ventes, ≈ 630 en test) et son effet sur les métriques.
+- [x] Créer `models/registry.json` : liste des versions + `"current": "v1"`.
+- [x] Documenter la petite taille du jeu (≈ 7 470 ventes, ≈ 630 en test) et son effet sur les métriques.
 
 Terminé quand : `models/v1/` et `registry.json` sont versionnés et le RandomForest bat la baseline (sinon l'expliquer).
+
+✅ **Fait** (v1, test = 606 ventes du 1er semestre 2026) :
+
+| Modèle | CV temporelle RMSE (train) | RMSE test | MAE test | R² test | MAPE test |
+|---|---|---|---|---|---|
+| Régression linéaire log-log (baseline) | 25 900 € ± 1 100 | 28 700 € | 18 000 € | 0,69 | 21,0 % |
+| Random Forest (**servi**) | 25 500 € ± 900 | 30 000 € | 18 200 € | 0,66 | 20,9 % |
+
+Le RandomForest gagne en validation croisée (critère de choix), la baseline fait un peu mieux sur le test, mais
+l'écart n'est **pas significatif** (IC 95 % bootstrap de l'écart de RMSE : [−900 ; +3 400] €). La baseline est forte
+parce qu'elle est en log-log (sans ça, son RMSE dépasse 40 000 €). L'erreur vient surtout des appartements chers
+(quintile > 114 000 €) : peu d'exemples, et DVF ne dit rien de l'état, de l'étage ou du DPE.
 
 ### Partie 6 — App Flask (à terminer, branche `feature/flask-app`)
 

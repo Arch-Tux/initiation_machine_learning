@@ -1,0 +1,499 @@
+{
+  "date_evaluation": "2026-12-15T12:15:35",
+  "modele_servi": "random_forest",
+  "critere_selection": "meilleur RMSE moyen en validation croisée temporelle (train)",
+  "donnees": {
+    "nb_train": 6761,
+    "nb_test": 606,
+    "periode": [
+      "2021-01-04",
+      "2026-06-30"
+    ],
+    "periode_train": [
+      "2021-01-04",
+      "2025-12-31"
+    ],
+    "periode_test": [
+      "2026-01-05",
+      "2026-06-30"
+    ],
+    "nettoyage": {
+      "etapes": [
+        {
+          "etape": "0. Données brutes",
+          "lignes": 38256,
+          "retirees": 0
+        },
+        {
+          "etape": "1. nature_mutation == Vente",
+          "lignes": 36537,
+          "retirees": 1719
+        },
+        {
+          "etape": "2. Mutations à un seul logement, qui est un appartement",
+          "lignes": 7663,
+          "retirees": 28874
+        },
+        {
+          "etape": "3. Sans local commercial dans la mutation",
+          "lignes": 7585,
+          "retirees": 78
+        },
+        {
+          "etape": "4. Prix et surface renseignés et > 0",
+          "lignes": 7584,
+          "retirees": 1
+        },
+        {
+          "etape": "5. Prix ≥ 10000 €, surface entre 9 et 1000 m²",
+          "lignes": 7548,
+          "retirees": 36
+        },
+        {
+          "etape": "6. Coordonnées, code postal, parcelle et pièces renseignés",
+          "lignes": 7523,
+          "retirees": 25
+        },
+        {
+          "etape": "7. Prix au m² entre P1 et P99 du train (618 – 2977 €/m²)",
+          "lignes": 7367,
+          "retirees": 156
+        }
+      ],
+      "nb_lignes": 7367,
+      "nb_train": 6761,
+      "nb_test": 606,
+      "periode": [
+        "2021-01-04",
+        "2026-06-30"
+      ],
+      "debut_test": "2026-01-01",
+      "bornes_prix_m2": [
+        618.0,
+        2976.7
+      ],
+      "prix_m2_global_train": 1574.2,
+      "nb_sections": 102,
+      "nb_sections_fiables": 88
+    }
+  },
+  "entrainement": {
+    "date_entrainement": "2026-12-15T12:15:29",
+    "nb_train": 6761,
+    "periode_train": [
+      "2021-01-04",
+      "2025-12-31"
+    ],
+    "features": {
+      "numeriques": [
+        "surface_reelle_bati",
+        "nombre_pieces_principales",
+        "nb_dependances",
+        "latitude",
+        "longitude",
+        "annee",
+        "mois",
+        "prix_m2_ref_section"
+      ],
+      "categorielles": [
+        "code_postal"
+      ]
+    },
+    "log_target": true,
+    "hyperparametres": {
+      "random_forest": {
+        "n_estimators": 200,
+        "max_depth": 20,
+        "min_samples_leaf": 3,
+        "n_jobs": -1
+      },
+      "linear_regression": {
+        "log_features": [
+          "surface_reelle_bati",
+          "prix_m2_ref_section"
+        ]
+      }
+    },
+    "modeles": {
+      "linear_regression": {
+        "nom": "Régression linéaire (baseline)",
+        "duree_entrainement_s": 0.006,
+        "duree_validation_croisee_s": 0.052,
+        "taille_fichier_mo": 0.0,
+        "metriques_train": {
+          "rmse": 25855.285573899964,
+          "mae": 17451.286554968374,
+          "r2": 0.7253367895842219,
+          "mape": 19.534563699954123,
+          "mdape": 14.819660521875825,
+          "pct_a_10pct": 34.65463688803431,
+          "pct_a_20pct": 63.14154710841592,
+          "biais_median_pct": -1.2539487740979571
+        },
+        "validation_croisee": {
+          "plis": [
+            {
+              "pli": 1,
+              "nb_train": 1131,
+              "nb_validation": 1126,
+              "debut_validation": "2021-09-29",
+              "fin_validation": "2022-06-27",
+              "rmse": 25796.70732140912,
+              "mae": 18148.444950655165,
+              "r2": 0.7011565034285225,
+              "mape": 20.33318818963867,
+              "mdape": 15.6044485234842,
+              "pct_a_10pct": 33.214920071047956,
+              "pct_a_20pct": 62.34458259325044,
+              "biais_median_pct": -3.8214671423869415
+            },
+            {
+              "pli": 2,
+              "nb_train": 2257,
+              "nb_validation": 1126,
+              "debut_validation": "2022-06-27",
+              "fin_validation": "2023-04-13",
+              "rmse": 24471.699973808325,
+              "mae": 16887.07658620897,
+              "r2": 0.7567009052524295,
+              "mape": 18.25217793665705,
+              "mdape": 13.559240251090255,
+              "pct_a_10pct": 38.54351687388988,
+              "pct_a_20pct": 67.67317939609237,
+              "biais_median_pct": 0.24288050765471914
+            },
+            {
+              "pli": 3,
+              "nb_train": 3383,
+              "nb_validation": 1126,
+              "debut_validation": "2023-04-13",
+              "fin_validation": "2024-03-12",
+              "rmse": 27688.300034607946,
+              "mae": 19077.48805463561,
+              "r2": 0.7202912532915717,
+              "mape": 22.90611858769786,
+              "mdape": 15.617033227249127,
+              "pct_a_10pct": 34.90230905861457,
+              "pct_a_20pct": 59.94671403197158,
+              "biais_median_pct": 6.894523390160289
+            },
+            {
+              "pli": 4,
+              "nb_train": 4509,
+              "nb_validation": 1126,
+              "debut_validation": "2024-03-12",
+              "fin_validation": "2025-02-26",
+              "rmse": 26431.842006925603,
+              "mae": 17863.52761307442,
+              "r2": 0.7258303961616521,
+              "mape": 22.986175344720156,
+              "mdape": 17.440926680161827,
+              "pct_a_10pct": 32.149200710479576,
+              "pct_a_20pct": 56.838365896980456,
+              "biais_median_pct": 9.059199999740187
+            },
+            {
+              "pli": 5,
+              "nb_train": 5635,
+              "nb_validation": 1126,
+              "debut_validation": "2025-02-26",
+              "fin_validation": "2025-12-31",
+              "rmse": 25148.229278439703,
+              "mae": 17215.52950758718,
+              "r2": 0.6849693879204284,
+              "mape": 20.879754781489403,
+              "mdape": 15.684642370182994,
+              "pct_a_10pct": 33.03730017761989,
+              "pct_a_20pct": 60.65719360568384,
+              "biais_median_pct": 1.6097944585911295
+            }
+          ],
+          "moyenne": {
+            "rmse": 25907.355723038138,
+            "mae": 17838.41334243227,
+            "r2": 0.7177896892109208,
+            "mape": 21.07148296804063
+          },
+          "ecart_type": {
+            "rmse": 1104.216641865832,
+            "mae": 764.863695381308,
+            "r2": 0.024243879932950418,
+            "mape": 1.7642139604678546
+          }
+        }
+      },
+      "random_forest": {
+        "nom": "Random Forest",
+        "duree_entrainement_s": 0.392,
+        "duree_validation_croisee_s": 1.262,
+        "taille_fichier_mo": 10.7,
+        "metriques_train": {
+          "rmse": 14791.28138597006,
+          "mae": 9871.784504692028,
+          "r2": 0.9101095794549198,
+          "mape": 10.925153951588591,
+          "mdape": 8.263259258379119,
+          "pct_a_10pct": 58.33456589261944,
+          "pct_a_20pct": 86.09673125277327,
+          "biais_median_pct": -1.151111656802284
+        },
+        "validation_croisee": {
+          "plis": [
+            {
+              "pli": 1,
+              "nb_train": 1131,
+              "nb_validation": 1126,
+              "debut_validation": "2021-09-29",
+              "fin_validation": "2022-06-27",
+              "rmse": 25841.653270758034,
+              "mae": 18182.1901786302,
+              "r2": 0.7001142381735495,
+              "mape": 19.91760920230349,
+              "mdape": 15.66652411708417,
+              "pct_a_10pct": 34.280639431616336,
+              "pct_a_20pct": 61.54529307282416,
+              "biais_median_pct": -5.205903931626388
+            },
+            {
+              "pli": 2,
+              "nb_train": 2257,
+              "nb_validation": 1126,
+              "debut_validation": "2022-06-27",
+              "fin_validation": "2023-04-13",
+              "rmse": 24652.177985175393,
+              "mae": 17042.61832418791,
+              "r2": 0.7530990259577439,
+              "mape": 17.524925096519368,
+              "mdape": 14.241932429383247,
+              "pct_a_10pct": 36.05683836589698,
+              "pct_a_20pct": 67.85079928952042,
+              "biais_median_pct": -5.73751784161633
+            },
+            {
+              "pli": 3,
+              "nb_train": 3383,
+              "nb_validation": 1126,
+              "debut_validation": "2023-04-13",
+              "fin_validation": "2024-03-12",
+              "rmse": 26474.798257695427,
+              "mae": 17817.086055411775,
+              "r2": 0.7442717060503581,
+              "mape": 20.03454766498808,
+              "mdape": 14.454850192068111,
+              "pct_a_10pct": 36.9449378330373,
+              "pct_a_20pct": 63.321492007104794,
+              "biais_median_pct": 0.1690216063546135
+            },
+            {
+              "pli": 4,
+              "nb_train": 4509,
+              "nb_validation": 1126,
+              "debut_validation": "2024-03-12",
+              "fin_validation": "2025-02-26",
+              "rmse": 26205.91757401811,
+              "mae": 17538.168761921825,
+              "r2": 0.7304972590553491,
+              "mape": 22.753801046662424,
+              "mdape": 16.712793377912604,
+              "pct_a_10pct": 33.214920071047956,
+              "pct_a_20pct": 57.10479573712256,
+              "biais_median_pct": 5.790264174543536
+            },
+            {
+              "pli": 5,
+              "nb_train": 5635,
+              "nb_validation": 1126,
+              "debut_validation": "2025-02-26",
+              "fin_validation": "2025-12-31",
+              "rmse": 24192.539181440192,
+              "mae": 16601.13405846461,
+              "r2": 0.7084581933037559,
+              "mape": 19.852537146164497,
+              "mdape": 14.872137731989483,
+              "pct_a_10pct": 34.81349911190053,
+              "pct_a_20pct": 62.87744227353463,
+              "biais_median_pct": -0.3993014105076853
+            }
+          ],
+          "moyenne": {
+            "rmse": 25473.41725381743,
+            "mae": 17436.23947572326,
+            "r2": 0.7272880845081514,
+            "mape": 20.016684031327568
+          },
+          "ecart_type": {
+            "rmse": 893.3085660454198,
+            "mae": 559.3236659901862,
+            "r2": 0.020287580574644734,
+            "mape": 1.657573604754524
+          }
+        }
+      }
+    }
+  },
+  "test": {
+    "linear_regression": {
+      "rmse": 28732.764695634734,
+      "mae": 17988.15914074401,
+      "r2": 0.6915565796316698,
+      "mape": 21.02587511025927,
+      "mdape": 16.808283567804843,
+      "pct_a_10pct": 31.18811881188119,
+      "pct_a_20pct": 57.920792079207914,
+      "biais_median_pct": -0.9064481691225479
+    },
+    "random_forest": {
+      "rmse": 29980.50274946199,
+      "mae": 18188.433780465133,
+      "r2": 0.6641862297998873,
+      "mape": 20.861550133084332,
+      "mdape": 16.824630260065693,
+      "pct_a_10pct": 31.18811881188119,
+      "pct_a_20pct": 57.59075907590759,
+      "biais_median_pct": -0.33161249453915187
+    }
+  },
+  "bootstrap": {
+    "tirages": 1000,
+    "ic95": {
+      "linear_regression": {
+        "rmse": [
+          23301.911177713748,
+          35676.80447854786
+        ],
+        "mae": [
+          16244.361204041921,
+          19830.96949884941
+        ]
+      },
+      "random_forest": {
+        "rmse": [
+          23641.21593267119,
+          38370.02785832963
+        ],
+        "mae": [
+          16428.953581194204,
+          20252.918758411593
+        ]
+      }
+    },
+    "ecart_rmse_servi_moins_autre": {
+      "linear_regression": {
+        "ic95": [
+          -924.3257566695167,
+          3359.0113744281075
+        ],
+        "significatif": false
+      }
+    }
+  },
+  "importances": {
+    "impurete_random_forest": {
+      "surface_reelle_bati": 0.7270983771868335,
+      "prix_m2_ref_section": 0.10529033725598375,
+      "latitude": 0.03831452244689171,
+      "longitude": 0.03720746246739225,
+      "nombre_pieces_principales": 0.02971071089512596,
+      "mois": 0.02650829778363919,
+      "annee": 0.020441841987413212,
+      "nb_dependances": 0.013675160810000213,
+      "code_postal": 0.001753289166720253
+    },
+    "permutation": {
+      "linear_regression": {
+        "surface_reelle_bati": {
+          "moyenne": 0.3853498075737146,
+          "ecart_type": 0.01893129612696173
+        },
+        "prix_m2_ref_section": {
+          "moyenne": 0.065691496585,
+          "ecart_type": 0.006851146189495032
+        },
+        "nb_dependances": {
+          "moyenne": 0.0054870820586346404,
+          "ecart_type": 0.0010280821420874733
+        },
+        "nombre_pieces_principales": {
+          "moyenne": 0.0031926731380483965,
+          "ecart_type": 0.000721108632943867
+        },
+        "latitude": {
+          "moyenne": 0.00018169109485367542,
+          "ecart_type": 0.00014735226306390162
+        },
+        "annee": {
+          "moyenne": 0.0,
+          "ecart_type": 0.0
+        },
+        "mois": {
+          "moyenne": -5.053707183733102e-07,
+          "ecart_type": 9.83974580120127e-06
+        },
+        "longitude": {
+          "moyenne": -3.718880012228976e-05,
+          "ecart_type": 9.836488342147689e-05
+        },
+        "code_postal": {
+          "moyenne": -0.0005665094609144439,
+          "ecart_type": 0.0002693084902559983
+        }
+      },
+      "random_forest": {
+        "surface_reelle_bati": {
+          "moyenne": 0.3649837142301647,
+          "ecart_type": 0.019263831087983713
+        },
+        "prix_m2_ref_section": {
+          "moyenne": 0.056767295698192374,
+          "ecart_type": 0.006586821922825251
+        },
+        "latitude": {
+          "moyenne": 0.0057304037640801605,
+          "ecart_type": 0.001822819383384226
+        },
+        "nombre_pieces_principales": {
+          "moyenne": 0.0053681854197335285,
+          "ecart_type": 0.0005841023093258567
+        },
+        "nb_dependances": {
+          "moyenne": 0.005327776111933991,
+          "ecart_type": 0.0014500108757926084
+        },
+        "longitude": {
+          "moyenne": 0.003497369349321833,
+          "ecart_type": 0.0009918016541087362
+        },
+        "code_postal": {
+          "moyenne": 0.00028881700217915917,
+          "ecart_type": 0.0001491046001261946
+        },
+        "mois": {
+          "moyenne": 8.663075935497755e-05,
+          "ecart_type": 0.0006971852729326338
+        },
+        "annee": {
+          "moyenne": 4.4408920985006264e-17,
+          "ecart_type": 6.933340566559918e-17
+        }
+      }
+    }
+  },
+  "intervalle": {
+    "quantiles": [
+      0.1,
+      0.9
+    ],
+    "ratio_bas": 0.7157686902208527,
+    "ratio_haut": 1.319235639291004
+  },
+  "deploiement": {
+    "deployer": true,
+    "raison": "Premier modèle : déployé d'office.",
+    "tolerance": 0.05,
+    "rmse_nouveau": 29980.50274946199,
+    "rmse_prod": null,
+    "version_prod": null
+  },
+  "version": "v1",
+  "declencheur": "manuel"
+}
