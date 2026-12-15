@@ -6,9 +6,12 @@ venv/
 .ipynb_checkpoints/
 .pytest_cache/
 
-# Données brutes DVF (volumineuses, re-téléchargeables avec src/download.py)
+# Données brutes DVF : seuls les fichiers de Limoges (commune 87085) sont versionnés,
+# pour que tout le groupe travaille sur exactement les mêmes données (≈ 6 Mo au total).
+# Les autres fichiers (ex. anciens fichiers Paris) restent locaux.
 data/raw/*
 !data/raw/.gitkeep
+!data/raw/dvf_*_87085.csv
 
 # Divers
 .env
