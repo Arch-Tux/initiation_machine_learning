@@ -73,7 +73,7 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 | 7 | `feat-finish-project` | `src/pipeline.py` (orchestrateur) | ✅ terminée |
 | 8 | `feat-finish-project` | `.github/workflows/pipeline.yml` + démo `src/demo_phase_b.py` | ✅ terminée (s'exécute sur GitHub après fusion dans `main`) |
 | ~~9~~ | ~~`feature/data-v2`~~ | ~~Lot v2~~ : **supprimée** (sujet modifié, pas de lot v2) | ❌ |
-| 10 | `feature/report` | Rapport final + captures | ⏳ |
+| 10 | `feat-finish-project` | Rapport final [`docs/RAPPORT.md`](docs/RAPPORT.md) + captures `reports/figures/app_*.png` | ✅ terminée (à relire par le groupe) |
 
 
 ## Détail des parties restantes

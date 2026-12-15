@@ -15,6 +15,7 @@
 | 5 | Modélisation : `models/v1/` (Random Forest servi, RMSE test ≈ 30 000 €, MAPE ≈ 21 %) | ✅ fait |
 | 6 | App **Streamlit** (remplace Flask) : tableau de bord d'entraînement, estimation, pipeline | ✅ fait |
 | 7–8 | Pipeline automatique (`src/pipeline.py`) + CI GitHub Actions (`.github/workflows/pipeline.yml`) | ✅ fait |
+| 10 | Rapport [`docs/RAPPORT.md`](RAPPORT.md) + captures de l'app | ✅ fait (à relire) |
 
 Chiffres clés de l'EDA (utiles pour la suite) :
 - ≈ **7 470 ventes d'appartements** après nettoyage, dont ≈ **630** dans les 6 derniers mois (jeu de test ≈ 1er semestre 2026) ;
@@ -138,17 +139,18 @@ parce qu'elle est en log-log (sans ça, son RMSE dépasse 40 000 €). L'erreur 
       « Run workflow » dans l'onglet *Actions*) et vérifier que le dépôt autorise l'écriture des workflows
       (*Settings → Actions → General → Workflow permissions → Read and write*).
 
-### Partie 10 — Rapport (`feature/report`)
+### Partie 10 — Rapport ([`docs/RAPPORT.md`](RAPPORT.md))
 
 Sections attendues par l'énoncé (§ 6), adaptées à notre sujet :
-- [ ] Zone choisie et justification : Limoges, appartements uniquement.
+- [x] Zone choisie et justification : Limoges, appartements uniquement.
       **Signaler l'écart avec l'énoncé** (options proposées : Paris / Île-de-France / 77 ; deux modèles Maison / Appartement).
-- [ ] Sources : DVF géolocalisées (index par commune 2021–2025 + fichier national du 1er semestre 2026), INSEE si utilisé.
-- [ ] EDA : reprendre la synthèse du notebook et les figures `reports/figures/eda_*.png`.
-- [ ] Prétraitement : règles de nettoyage et effet de chaque étape (tableau de la section 9 de l'EDA).
-- [ ] Modélisation : baseline vs RandomForest, RMSE / MAE / R², limites (petit jeu de données).
-- [ ] Architecture du projet (et du pipeline si les parties 7–8 sont gardées).
-- [ ] Captures de l'application.
+- [x] Sources : DVF géolocalisées (index par commune 2021–2025 + fichier national du 1er semestre 2026), INSEE si utilisé.
+- [x] EDA : reprendre la synthèse du notebook et les figures `reports/figures/eda_*.png`.
+- [x] Prétraitement : règles de nettoyage et effet de chaque étape (tableau de la section 9 de l'EDA).
+- [x] Modélisation : baseline vs RandomForest, RMSE / MAE / R², limites (petit jeu de données).
+- [x] Architecture du projet (et du pipeline si les parties 7–8 sont gardées).
+- [x] Captures de l'application (`reports/figures/app_*.png`).
+- [ ] Relecture par le groupe, puis export PDF si le rendu l'exige.
 
 ## 5. Rappels Git
 
