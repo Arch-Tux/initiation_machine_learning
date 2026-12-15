@@ -8,6 +8,7 @@ du groupe qui n'utilisent pas Claude.
 ## Le projet
 
 TP « Estimation immobilière » (énoncé : `Exercice_ML_Estimation_Immobiliere.pdf`).
+**Ce qu'il reste à faire, en détail : [`docs/RESTE_A_FAIRE.md`](docs/RESTE_A_FAIRE.md).**
 
 - **Phase A** : prédire le prix de vente d'un appartement à Limoges à partir des données DVF,
   puis servir le modèle dans une app Flask.
@@ -58,11 +59,12 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 | 2b | `feature/team-guide` | ce fichier + `.claude/settings.json` | ✅ fusionnée |
 | 2c | `feature/zone-limoges` | Changement de zone Paris → Limoges, appartements uniquement | ✅ fusionnée |
 | 2d | `feature/raw-data` | Données brutes de Limoges versionnées dans `data/raw/` | ✅ fusionnée |
-| 2e | `feature/data-2026` | Ajout du 1er semestre 2026, EDA mise à jour | ✅ terminée |
+| 2e | `feature/data-2026` | Ajout du 1er semestre 2026, EDA mise à jour | ✅ fusionnée |
+| 2f | `feature/reste-a-faire` | `docs/RESTE_A_FAIRE.md` (liste des tâches restantes) | ✅ terminée |
 | 3 | `feature/eda` | `notebooks/01_eda.ipynb`, figures `reports/figures/eda_*.png` | ✅ fusionnée |
 | 4 | `feature/preprocessing` | `src/quality.py`, `src/preprocess.py`, `data/processed/base.parquet` | ⏳ |
 | 5 | `feature/modeling` | `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/` | ⏳ |
-| 6 | `feature/app-v1` | App Flask (`app/`) + tests (`tests/`) | ⏳ |
+| 6 | `feature/flask-app` | App Flask (`app/`, `run.py`) + tests (`tests/`) | 🟡 en cours (interface faite, modèle à brancher, UI à adapter à Limoges) |
 | 7 | `feature/pipeline` | `src/pipeline.py` (orchestrateur) | ⏳ à confirmer |
 | 8 | `feature/ci-workflow` | `.github/workflows/pipeline.yml` | ⏳ à confirmer |
 | ~~9~~ | ~~`feature/data-v2`~~ | ~~Lot v2~~ : **supprimée** (sujet modifié, pas de lot v2) | ❌ |
@@ -104,7 +106,7 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 ### 6. App Flask (`app/`)
 - Formulaire (surface, pièces, code postal / localisation) → prix estimé, plus une API JSON `POST /predict`.
 - L'app charge la version `current` de `models/registry.json` et affiche la version et les métriques.
-- Lancement : `flask --app app/app run`.
+- Lancement : `python run.py` (depuis la racine du projet).
 
 ### 7–8. Pipeline automatisé (à confirmer)
 - `python -m src.pipeline` enchaîne ingestion → qualité → prétraitement → entraînement → évaluation
@@ -126,6 +128,7 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m src.download              # données brutes Limoges → data/raw/ (déjà dans le dépôt : inutile après un git pull)
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb   # ré-exécuter l'EDA (régénère reports/figures/)
+python run.py                       # lancer l'app Flask (http://127.0.0.1:5000)
 ```
 (compléter cette liste au fur et à mesure : preprocess, pipeline, app, tests…)
 

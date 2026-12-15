@@ -6,6 +6,8 @@ appartement à Limoges (Haute-Vienne, commune 87085) à partir des données DVF,
 
 Énoncé : `Exercice_ML_Estimation_Immobiliere.pdf`
 
+Ce qu'il reste à faire : [`docs/RESTE_A_FAIRE.md`](docs/RESTE_A_FAIRE.md). Plan commun et règles Git : [`CLAUDE.md`](CLAUDE.md).
+
 ## Structure
 
 ```
@@ -13,8 +15,9 @@ config.yaml          configuration centrale (zone, filtres, seuils, modèles)
 src/                 scripts du pipeline (download, quality, preprocess, train, evaluate, package, pipeline)
 app/                 application Flask (formulaire + API /predict)
 notebooks/           analyse exploratoire (EDA)
+docs/                documentation du groupe (reste à faire…)
 tests/               tests
-data/raw/            DVF brutes (non versionnées)
+data/raw/            DVF brutes de Limoges (versionnées)
 data/processed/      jeu nettoyé
 data/incoming/       nouveaux lots de données → déclenchent le pipeline
 data/archive/        lots déjà traités
