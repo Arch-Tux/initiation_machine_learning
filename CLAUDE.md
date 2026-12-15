@@ -15,8 +15,8 @@ TP « Estimation immobilière » (énoncé : `Exercice_ML_Estimation_Immobiliere
 - **Phase B** : un nouveau lot de données déposé dans `data/incoming/` déclenche automatiquement
   (GitHub Actions) les étapes qualité → prétraitement → réentraînement → évaluation → modèle
   versionné → redéploiement, sans aucune étape manuelle.
-  ⚠️ **Sujet modifié (15/12/2026)** : il n'y a **pas de lot v2**. Le reste de la Phase B
-  (pipeline, CI, déploiement) est **à confirmer** avec le groupe avant les parties 6 à 8.
+  ⚠️ **Sujet modifié (15/12/2026)** : il n'y a **pas de lot v2** fourni. Le pipeline (partie 7) et le CI
+  (partie 8) sont faits quand même (exigence clé de l'énoncé) : tout lot déposé dans `data/incoming/` est traité.
 
 ## Décisions déjà prises (ne pas les remettre en cause sans en parler au groupe)
 
@@ -31,11 +31,13 @@ TP « Estimation immobilière » (énoncé : `Exercice_ML_Estimation_Immobiliere
 | Locaux commerciaux | Les ventes qui contiennent aussi un `Local industriel. commercial ou assimilé` sont **exclues** (valeur foncière gonflée par le commerce). Choix du 15/12/2026. |
 | Prix de référence | Prix au m² médian **par section cadastrale** (`id_parcelle[:10]`), calculé sur le train uniquement, repli sur la médiane globale sous `ref_min_sales` (10) ventes. Choix du 15/12/2026. |
 | Features | surface, pièces, **nombre de dépendances** (cave, parking : leur prix est inclus dans la vente), lat/lon, année, mois, code postal, prix de référence de la section (liste dans `config.yaml`) |
-| Modèles | **Un seul type de bien** (Appartement) : une baseline LinearRegression et un RandomForest. Métriques : RMSE, MAE, R² |
+| Modèles | **Un seul type de bien** (Appartement) : une baseline LinearRegression (surface et prix de référence en log, relation log-log de l'EDA) et un RandomForest. Métriques : RMSE, MAE, R² (+ MAPE, IC bootstrap) |
+| Modèle servi | Celui qui a le meilleur RMSE moyen en **validation croisée temporelle sur le train** (`model.selection: cv`) ; le test ne sert qu'à l'évaluation finale et à la porte de déploiement |
 | Cible | `valeur_fonciere`, apprise en log (`log_target: true`) |
 | Split | **Chronologique** : les 6 derniers mois (1er semestre 2026) forment le jeu de test |
 | Déclencheur Phase B | **GitHub Actions** sur un push dans `data/incoming/**` (+ lancement manuel) |
 | Règle de déploiement | Le nouveau modèle n'est déployé que si son RMSE n'est pas pire de plus de 5 % que celui du modèle en prod |
+| Application | **Streamlit** (choix du 15/12/2026, remplace Flask ; l'énoncé accepte « Flask ou équivalent ») : tableau de bord de l'entraînement, estimation, pipeline et versions. L'ancienne app Flask reste sur la branche `feature/flask-app`. |
 | Langue | Code, commentaires, commits et rapport en **français** |
 
 ## Règles Git (importantes)
@@ -66,12 +68,12 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 | 2f | `feature/reste-a-faire` | `docs/RESTE_A_FAIRE.md` (liste des tâches restantes) | ✅ terminée |
 | 3 | `feature/eda` | `notebooks/01_eda.ipynb`, figures `reports/figures/eda_*.png` | ✅ fusionnée |
 | 4 | `feature/preprocessing` | `src/quality.py`, `src/preprocess.py`, `src/features.py`, `data/processed/base.parquet` | ✅ terminée |
-| 5 | `feature/modeling` | `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/` | ⏳ |
-| 6 | `feature/flask-app` | App Flask (`app/`, `run.py`) + tests (`tests/`) | 🟡 en cours (interface faite, modèle à brancher, UI à adapter à Limoges) |
-| 7 | `feature/pipeline` | `src/pipeline.py` (orchestrateur) | ⏳ à confirmer |
-| 8 | `feature/ci-workflow` | `.github/workflows/pipeline.yml` | ⏳ à confirmer |
+| 5 | `feat-finish-project` | `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/` | ✅ terminée |
+| 6 | `feat-finish-project` | App **Streamlit** (`streamlit_app.py`, `app/`, `src/predict.py`) + tests (`tests/`) — remplace l'app Flask | ✅ terminée |
+| 7 | `feat-finish-project` | `src/pipeline.py` (orchestrateur) | ✅ terminée |
+| 8 | `feat-finish-project` | `.github/workflows/pipeline.yml` + démo `src/demo_phase_b.py` | ✅ terminée (s'exécute sur GitHub après fusion dans `main`) |
 | ~~9~~ | ~~`feature/data-v2`~~ | ~~Lot v2~~ : **supprimée** (sujet modifié, pas de lot v2) | ❌ |
-| 10 | `feature/report` | Rapport final + captures | ⏳ |
+| 10 | `feat-finish-project` | Rapport final [`docs/RAPPORT.md`](docs/RAPPORT.md) + captures `reports/figures/app_*.png` | ✅ terminée (à relire par le groupe) |
 
 
 ## Détail des parties restantes
@@ -106,15 +108,20 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 - `models/registry.json` contient la liste des versions et `"current"` (la version servie par l'app).
 - Limoges a beaucoup moins de ventes que Paris : documenter la taille du jeu et son effet sur les métriques.
 
-### 6. App Flask (`app/`)
-- Formulaire (surface, pièces, code postal / localisation) → prix estimé, plus une API JSON `POST /predict`.
-- L'app charge la version `current` de `models/registry.json` et affiche la version et les métriques.
-- Lancement : `python run.py` (depuis la racine du projet).
+### 6. App Streamlit (`streamlit_app.py`, `app/`)
+- Page « Entraînement du modèle » : récapitulatif, indicateurs de test vs baseline, validation croisée, prédit vs réel,
+  erreurs par segment et carte, importance des variables, nettoyage et contrôles qualité, paramètres.
+- Page « Estimer un appartement » : formulaire (surface, pièces, dépendances, rue ou GPS, date) → prix, fourchette,
+  second avis de la baseline, courbe prix / surface, ventes comparables.
+- Page « Pipeline et versions » : registre, dépôt d'un lot, bouton « Relancer le pipeline », historique des runs.
+- L'app charge la version `current` de `models/registry.json` (`src/predict.py`) ; elle suit les nouvelles versions sans redémarrage.
+- Lancement : `streamlit run streamlit_app.py` (depuis la racine du projet).
 
-### 7–8. Pipeline automatisé (à confirmer)
+### 7–8. Pipeline automatisé
 - `python -m src.pipeline` enchaîne ingestion → qualité → prétraitement → entraînement → évaluation
-  → packaging.
-- Workflow GitHub Actions :
+  → packaging → archivage du lot. Historique dans `reports/pipeline_runs.json`.
+- Workflow GitHub Actions (`.github/workflows/pipeline.yml`), déclenché par un push sur `main` dans
+  `data/incoming/**` ou à la main (« Run workflow », option « réentraîner même sans nouveau lot ») :
   1. récupérer le dépôt, installer Python et les dépendances ;
   2. lancer le pipeline ;
   3. appliquer la porte de qualité et la porte de déploiement ;
@@ -122,7 +129,8 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
   5. faire un commit automatique (bot) ;
   6. publier les rapports comme artefacts du workflow.
 - **Pas de lot v2** (sujet modifié) : les données les plus récentes (1er semestre 2026) font partie du jeu
-  de départ.
+  de départ. `python -m src.demo_phase_b` rejoue la Phase B avec de vraies données dans un dossier à part :
+  v1 sans 2026, puis le fichier 2026 arrive comme un nouveau lot → v2 servie automatiquement.
 
 ## Commandes utiles
 
@@ -132,9 +140,15 @@ pip install -r requirements.txt
 python -m src.download              # données brutes Limoges → data/raw/ (déjà dans le dépôt : inutile après un git pull)
 python -m src.preprocess --version v1   # nettoyage + split + features → data/processed/base.parquet, reports/preprocess_v1.json
 python -m src.quality --version v1      # porte de qualité → reports/quality_v1.json (code de sortie 1 si KO)
+python -m src.train                     # LinearRegression + RandomForest, CV temporelle → models/staging/
+python -m src.evaluate                  # métriques de test, importances, porte de déploiement → models/staging/metrics.json
+python -m src.package                   # models/staging → models/v<N>/ + models/registry.json
+python -m src.pipeline                  # pipeline complet si un lot est dans data/incoming/ (--force : réentraîner quand même)
+python -m src.demo_phase_b              # démo Phase B dans un dossier temporaire (le dépôt n'est pas modifié)
 python -m pytest -q                     # tests
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb   # ré-exécuter l'EDA (régénère reports/figures/)
-python run.py                       # lancer l'app Flask (http://127.0.0.1:5000)
+streamlit run streamlit_app.py      # lancer l'app (http://localhost:8501)
+python -m src.predict --surface 60 --pieces 3 --voie "BD GAMBETTA"   # estimation en ligne de commande
 ```
 (compléter cette liste au fur et à mesure : preprocess, pipeline, app, tests…)
 

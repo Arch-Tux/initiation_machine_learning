@@ -1,0 +1,59 @@
+[
+  {
+    "run": "2026-12-15T12:18:43",
+    "declencheur": "manuel",
+    "lots": [],
+    "version_avant": null,
+    "version": "v1",
+    "statut": "déployé",
+    "etapes": [
+      {
+        "etape": "1-2. Ingestion et qualité des données brutes",
+        "statut": "ok",
+        "duree_s": 0.09
+      },
+      {
+        "etape": "3. Prétraitement",
+        "statut": "ok",
+        "duree_s": 0.23
+      },
+      {
+        "etape": "4. Qualité du jeu nettoyé",
+        "statut": "ok",
+        "duree_s": 0.04
+      },
+      {
+        "etape": "5. Entraînement",
+        "statut": "ok",
+        "duree_s": 2.19
+      },
+      {
+        "etape": "6. Évaluation et porte de déploiement",
+        "statut": "ok",
+        "duree_s": 2.99
+      },
+      {
+        "etape": "7. Packaging et redéploiement",
+        "statut": "ok",
+        "duree_s": 0.0
+      },
+      {
+        "etape": "8. Archivage des lots traités",
+        "statut": "ok",
+        "duree_s": 0.0
+      }
+    ],
+    "archives": [],
+    "deploye": true,
+    "decision": "Premier modèle : déployé d'office.",
+    "modele_servi": "random_forest",
+    "metriques_test": {
+      "rmse": 29980.50274946197,
+      "mae": 18188.433780465133,
+      "r2": 0.6641862297998876,
+      "mape": 20.861550133084332
+    },
+    "duree_s": 5.55,
+    "version_apres": "v1"
+  }
+]

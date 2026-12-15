@@ -1,0 +1,97 @@
+# Pipeline automatisé (Phase B) : un nouveau lot poussé dans data/incoming/ déclenche
+# qualité → prétraitement → réentraînement → évaluation → modèle versionné → mise en service.
+# La "mise en service" est le commit de models/registry.json ("current") : l'app Streamlit lit ce fichier
+# et sert la nouvelle version sans redémarrage (et un hébergement branché sur main se redéploie seul).
+name: Pipeline ML (nouvelles données → nouvelle version)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "data/incoming/**"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Réentraîner même sans nouveau lot"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # pour le commit du bot (nouvelle version du modèle)
+
+concurrency:
+  group: pipeline-ml
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Installer les dépendances
+        run: pip install -r requirements.txt
+
+      - name: Lancer le pipeline (portes de qualité et de déploiement incluses)
+        run: python -m src.pipeline --declencheur ci ${{ inputs.force && '--force' || '' }}
+
+      - name: Tests
+        run: python -m pytest -q
+
+      - name: Résumé du run
+        if: always()
+        run: |
+          python - >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import json, pathlib
+          p = pathlib.Path("reports/pipeline_runs.json")
+          runs = json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
+          if not runs:
+              print("Aucun run enregistré.")
+          else:
+              r = runs[-1]
+              print(f"## Pipeline ML : {r['statut']}")
+              print(f"- Lots : {', '.join(r['lots']) or 'aucun'}")
+              print(f"- Version créée : {r.get('version') or '—'} · version servie : {r.get('version_apres')}")
+              if r.get("metriques_test"):
+                  m = r["metriques_test"]
+                  print(f"- RMSE {m['rmse']:,.0f} € · MAE {m['mae']:,.0f} € · R² {m['r2']:.3f}".replace(",", " "))
+              if r.get("decision"):
+                  print(f"- Décision : {r['decision']}")
+              if r.get("erreur"):
+                  print(f"- Erreur : {r['erreur']}")
+              print("\n| Étape | Statut | Durée (s) |\n|---|---|---|")
+              for e in r["etapes"]:
+                  print(f"| {e['etape']} | {e['statut']} | {e['duree_s']} |")
+          EOF
+
+      - name: Publier la nouvelle version (commit du bot)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data models reports
+          if git diff --cached --quiet; then
+            echo "Rien à publier (aucun nouveau lot)."
+          else
+            git commit -m "Pipeline CI : nouvelle version du modèle [skip ci]"
+            git push
+          fi
+
+      - name: Rapports en artefacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-pipeline
+          path: |
+            reports/pipeline_last.log
+            reports/pipeline_runs.json
+            reports/quality_*.json
+            models/registry.json
+          if-no-files-found: ignore

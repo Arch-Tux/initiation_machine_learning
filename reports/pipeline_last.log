@@ -1,0 +1,58 @@
+12:18:43 Run 2026-12-15T12:18:43 (déclencheur : manuel) → version v1, 0 lot(s) entrant(s) : aucun
+12:18:43 ▶ 1-2. Ingestion et qualité des données brutes
+12:18:43 — ensemble des données brutes (38256 lignes)
+12:18:43    OK  colonnes obligatoires présentes : toutes
+12:18:43    OK  commune attendue uniquement : ['87085'] (seuil 87085)
+12:18:43    OK  dates valides : 0 (seuil 0)
+12:18:43    OK  au moins une vente d'appartement : 12085 (seuil 1)
+12:18:43    OK  % manquants valeur_fonciere (appartements) : 0.01 (seuil 20.0)
+12:18:43    OK  % manquants surface_reelle_bati (appartements) : 0.0 (seuil 20.0)
+12:18:43    OK  % coordonnées manquantes (appartements) : 0.7 (seuil 20.0)
+12:18:43    OK  % prix < 10000 € (retirés au prétraitement) : 0.38
+12:18:43    OK  % surfaces hors bornes (retirées au prétraitement) : 0.07
+12:18:43 ✔ 1-2. Ingestion et qualité des données brutes (0.1 s)
+12:18:43 ▶ 3. Prétraitement
+12:18:43 Lecture de 6 fichier(s) : dvf_2021_87085.csv, dvf_2022_87085.csv, dvf_2023_87085.csv, dvf_2024_87085.csv, dvf_2025_87085.csv, dvf_2026_87085.csv
+12:18:43 0. Données brutes                                              38256 lignes (−0)
+12:18:43 1. nature_mutation == Vente                                    36537 lignes (−1719)
+12:18:43 2. Mutations à un seul logement, qui est un appartement         7663 lignes (−28874)
+12:18:43 3. Sans local commercial dans la mutation                       7585 lignes (−78)
+12:18:43 4. Prix et surface renseignés et > 0                            7584 lignes (−1)
+12:18:43 5. Prix ≥ 10000 €, surface entre 9 et 1000 m²                   7548 lignes (−36)
+12:18:43 6. Coordonnées, code postal, parcelle et pièces renseignés      7523 lignes (−25)
+12:18:43 7. Prix au m² entre P1 et P99 du train (618 – 2977 €/m²)        7367 lignes (−156)
+12:18:43 Écrit data/processed/base.parquet (7367 lignes : 6761 train, 606 test)
+12:18:43 ✔ 3. Prétraitement (0.2 s)
+12:18:43 ▶ 4. Qualité du jeu nettoyé
+12:18:43 — data/processed/base.parquet (7367 lignes)
+12:18:43    OK  schéma (colonnes) : toutes
+12:18:43    OK  schéma (types) : ok
+12:18:43    OK  % manquants max (colonne id_mutation) : 0.0 (seuil 1.0)
+12:18:43    OK  taille du train : 6761 (seuil 1000)
+12:18:43    OK  taille du test : 606 (seuil 100)
+12:18:43    OK  split chronologique (train avant test) : True
+12:18:43    OK  prix et surfaces dans les bornes : 0 (seuil 0)
+12:18:43    OK  % appartements à 0 pièce principale : 0.1 (seuil 1.0)
+12:18:43    OK  % écart prix au m² médian test / train : -5.85 (seuil 10)
+12:18:43 ✔ 4. Qualité du jeu nettoyé (0.0 s)
+12:18:43 ▶ 5. Entraînement
+12:18:43 — Régression linéaire (baseline)
+12:18:43    CV RMSE 25907 € (± 1104) | R² 0.718 | entraînement 0.0 s | 0.0 Mo
+12:18:43 — Random Forest
+12:18:45    CV RMSE 25473 € (± 893) | R² 0.727 | entraînement 0.5 s | 10.7 Mo
+12:18:45 ✔ 5. Entraînement (2.2 s)
+12:18:45 ▶ 6. Évaluation et porte de déploiement
+12:18:45 Régression linéaire (baseline)   RMSE   28733 € | MAE   17988 € | R² 0.692 | MAPE 21.0 %
+12:18:45 Random Forest                    RMSE   29981 € | MAE   18188 € | R² 0.664 | MAPE 20.9 %
+12:18:45 Modèle servi : Random Forest (meilleur RMSE moyen en validation croisée temporelle (train))
+12:18:45 Écart de RMSE Random Forest − Régression linéaire (baseline) : IC95 [-924 ; 3359] € → non significatif
+12:18:45 Importance des variables (permutation, 5 répétitions)…
+12:18:48 Porte de déploiement : Premier modèle : déployé d'office.
+12:18:48 ✔ 6. Évaluation et porte de déploiement (3.0 s)
+12:18:48 ▶ 7. Packaging et redéploiement
+12:18:48 Version v1 écrite dans models/v1 (metrics.json 0.02 Mo, model_linear_regression.joblib 0.0 Mo, model_random_forest.joblib 10.7 Mo, predictions_test.parquet 0.04 Mo, preprocessing.joblib 0.08 Mo, train.json 0.01 Mo)
+12:18:48 Premier modèle : déployé d'office. → version servie : v1
+12:18:48 ✔ 7. Packaging et redéploiement (0.0 s)
+12:18:48 ▶ 8. Archivage des lots traités
+12:18:48 ✔ 8. Archivage des lots traités (0.0 s)
+12:18:48 Fin du run : DÉPLOYÉ en 5.5 s — version servie : v1

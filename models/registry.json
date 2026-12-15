@@ -1,0 +1,25 @@
+{
+  "current": "v1",
+  "versions": [
+    {
+      "version": "v1",
+      "date": "2026-12-15T12:18:48",
+      "declencheur": "manuel",
+      "modele_servi": "random_forest",
+      "metriques_test": {
+        "rmse": 29980.50274946197,
+        "mae": 18188.433780465133,
+        "r2": 0.6641862297998876,
+        "mape": 20.861550133084332
+      },
+      "nb_train": 6761,
+      "nb_test": 606,
+      "periode": [
+        "2021-01-04",
+        "2026-06-30"
+      ],
+      "deploye": true,
+      "decision": "Premier modèle : déployé d'office."
+    }
+  ]
+}

@@ -1,9 +1,1 @@
-from flask import Flask
-from app.routes import main
-
-def create_app():
-
-    app = Flask(__name__)
-    app.register_blueprint(main)
-
-    return app
+"""Application Streamlit : tableau de bord d'entraînement, estimation et pipeline (lancer streamlit_app.py)."""

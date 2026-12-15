@@ -11,9 +11,11 @@
 | 1 | Setup (structure, `config.yaml`, `requirements.txt`) | ✅ fait |
 | 2 → 2e | Données : Limoges (commune 87085), appartements, janvier 2021 → juin 2026, fichiers versionnés dans `data/raw/` | ✅ fait |
 | 3 | EDA (`notebooks/01_eda.ipynb` + figures `reports/figures/eda_*.png`) | ✅ fait |
-| 6 | App Flask : l'interface existe, mais `/predict` renvoie 110 000 € en dur et l'UI vise encore la Seine-et-Marne | 🟡 commencée |
 | 4 | Prétraitement + qualité : 7 367 ventes (6 761 train, 606 test) | ✅ fait |
-| 5 | Modélisation | ❌ pas commencée |
+| 5 | Modélisation : `models/v1/` (Random Forest servi, RMSE test ≈ 30 000 €, MAPE ≈ 21 %) | ✅ fait |
+| 6 | App **Streamlit** (remplace Flask) : tableau de bord d'entraînement, estimation, pipeline | ✅ fait |
+| 7–8 | Pipeline automatique (`src/pipeline.py`) + CI GitHub Actions (`.github/workflows/pipeline.yml`) | ✅ fait |
+| 10 | Rapport [`docs/RAPPORT.md`](RAPPORT.md) + captures de l'app | ✅ fait (à relire) |
 
 Chiffres clés de l'EDA (utiles pour la suite) :
 - ≈ **7 470 ventes d'appartements** après nettoyage, dont ≈ **630** dans les 6 derniers mois (jeu de test ≈ 1er semestre 2026) ;
@@ -49,8 +51,8 @@ décisions ──► 4. prétraitement ──► 5. modèles ──► 6b. app b
   Limoges n'a que 3 codes postaux (dont 87280 presque vide). La section cadastrale (`id_parcelle[:10]`)
   donne des médianes de **860 à 2 280 €/m²** (sections avec au moins 30 ventes).
   **Recommandé : section cadastrale**, avec repli sur la médiane globale pour les sections trop petites.
-- [ ] **Parties 7–8 (pipeline automatique + CI GitHub Actions)** : le sujet a été modifié (pas de lot v2).
-  Les garde-t-on ? Si non, les rayer de `CLAUDE.md` et du README.
+- [x] **Parties 7–8 (pipeline automatique + CI GitHub Actions)** : le sujet a été modifié (pas de lot v2).
+  Les garde-t-on ? → **oui** (15/12/2026) : c'est l'exigence clé de l'énoncé ; tout lot déposé dans `data/incoming/` est traité.
 - [x] *(Optionnel)* **Actualiser les prix avec l'indice Notaires-INSEE** → **non**, mentionné comme limite dans le rapport (recommandé par l'énoncé, § 4.2).
   Sinon, le mentionner comme limite dans le rapport.
 
@@ -93,59 +95,62 @@ coordonnées retirées, et les percentiles P1–P99 sont calculés sur le train 
 
 Fichiers : `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/`, `models/registry.json`.
 
-- [ ] Entraîner une **LinearRegression** (baseline) et un **RandomForest** (hyperparamètres de `config.yaml`).
-- [ ] Cible en log (`log_target: true`) : entraîner sur `log(prix)`, revenir en euros pour les métriques.
-- [ ] Calculer **RMSE, MAE, R²** sur le test, pour les deux modèles ; écrire `models/v1/metrics.json`.
-- [ ] Sauvegarder avec `joblib` (compressé) le modèle **et** les objets de prétraitement
+- [x] Entraîner une **LinearRegression** (baseline) et un **RandomForest** (hyperparamètres de `config.yaml`).
+- [x] Cible en log (`log_target: true`) : entraîner sur `log(prix)`, revenir en euros pour les métriques.
+- [x] Calculer **RMSE, MAE, R²** sur le test, pour les deux modèles ; écrire `models/v1/metrics.json`.
+- [x] Sauvegarder avec `joblib` (compressé) le modèle **et** les objets de prétraitement
       (table des prix de référence, liste des features…) ; chaque fichier bien sous 100 Mo.
-- [ ] Créer `models/registry.json` : liste des versions + `"current": "v1"`.
-- [ ] Documenter la petite taille du jeu (≈ 7 470 ventes, ≈ 630 en test) et son effet sur les métriques.
+- [x] Créer `models/registry.json` : liste des versions + `"current": "v1"`.
+- [x] Documenter la petite taille du jeu (≈ 7 470 ventes, ≈ 630 en test) et son effet sur les métriques.
 
 Terminé quand : `models/v1/` et `registry.json` sont versionnés et le RandomForest bat la baseline (sinon l'expliquer).
 
-### Partie 6 — App Flask (à terminer, branche `feature/flask-app`)
+✅ **Fait** (v1, test = 606 ventes du 1er semestre 2026) :
 
-Lancement actuel : `python run.py` (fichiers `run.py`, `app/__init__.py`, `app/routes.py`, `app/services.py`,
-`app/templates/index.html`, `app/static/js/script.js`).
+| Modèle | CV temporelle RMSE (train) | RMSE test | MAE test | R² test | MAPE test |
+|---|---|---|---|---|---|
+| Régression linéaire log-log (baseline) | 25 900 € ± 1 100 | 28 700 € | 18 000 € | 0,69 | 21,0 % |
+| Random Forest (**servi**) | 25 500 € ± 900 | 30 000 € | 18 200 € | 0,66 | 20,9 % |
 
-**6a. Adapter l'interface (peut commencer tout de suite)**
-- [ ] `index.html` : remplacer « Seine-et-Marne » par Limoges, placeholder `77100` → `87000`.
-- [ ] `script.js` : remplacer `DEPARTEMENT = "77"` par la liste des codes de Limoges (`87000`, `87100`, `87280`).
-- [ ] Retirer le choix Maison / Appartement et le champ « Surface du terrain » (projet limité aux appartements),
-      ainsi que la fonction `majChampsSelonType` qui les gère.
-- [ ] README : la structure cite `base.html` et `result.html`, qui n'existent pas → corriger.
+Le RandomForest gagne en validation croisée (critère de choix), la baseline fait un peu mieux sur le test, mais
+l'écart n'est **pas significatif** (IC 95 % bootstrap de l'écart de RMSE : [−900 ; +3 400] €). La baseline est forte
+parce qu'elle est en log-log (sans ça, son RMSE dépasse 40 000 €). L'erreur vient surtout des appartements chers
+(quintile > 114 000 €) : peu d'exemples, et DVF ne dit rien de l'état, de l'étage ou du DPE.
 
-**6b. Brancher le modèle (après la partie 5)**
-- [ ] `app/services.py` : charger la version `current` de `models/registry.json` et ses objets de prétraitement,
-      construire les features à partir du formulaire, prédire, revenir en euros.
-- [ ] `app/routes.py` : lire le JSON avec `request.get_json()`, appeler le service, renvoyer
-      `prix_estime` (+ `model_version`, et éventuellement `fourchette_basse` / `fourchette_haute`,
-      déjà gérés par `script.js`) ; renvoyer une erreur 400 avec un message si l'entrée est invalide.
-- [ ] Passer `model_version` (et les métriques) au template de la page d'accueil.
-- [ ] Tests `pytest` dans `tests/` : `GET /` répond 200, `POST /predict` valide renvoie un prix positif,
-      `POST /predict` invalide renvoie 400.
+### Partie 6 — App (**Streamlit**, remplace Flask le 15/12/2026)
 
-Terminé quand : l'app donne une estimation réaliste pour un appartement de Limoges et `pytest` passe.
+- [x] `streamlit_app.py` + `app/pages/` : tableau de bord de l'entraînement (récapitulatif, indicateurs, validation
+      croisée, erreurs, importances, qualité), estimation, pipeline et versions.
+- [x] `src/predict.py` : charge la version `current` de `models/registry.json` et ses objets de prétraitement.
+- [x] Tests `pytest` (`tests/test_app.py`, avec `streamlit.testing`) : chaque page s'exécute sans erreur,
+      le formulaire d'estimation renvoie un prix.
+- [x] L'ancienne app Flask (`run.py`, `app/routes.py`…) est retirée ; elle reste consultable sur la branche `feature/flask-app`.
 
-### Parties 7–8 — Pipeline + CI (à confirmer)
+### Parties 7–8 — Pipeline + CI (gardées, sans lot v2)
 
-Si on les garde (sans lot v2) :
-- [ ] `src/pipeline.py` : enchaîne qualité → prétraitement → entraînement → évaluation → packaging.
-- [ ] `.github/workflows/pipeline.yml` : installe Python et les dépendances, lance le pipeline,
+- [x] `src/pipeline.py` : enchaîne qualité → prétraitement → entraînement → évaluation → packaging
+      (+ archivage des lots, historique `reports/pipeline_runs.json`, log `reports/pipeline_last.log`).
+- [x] `.github/workflows/pipeline.yml` : installe Python et les dépendances, lance le pipeline,
       applique la porte de qualité et la porte de déploiement (RMSE pas pire de plus de 5 % que le modèle en prod),
-      publie les rapports comme artefacts.
+      commite la nouvelle version (bot), publie les rapports comme artefacts.
+- [x] `src/demo_phase_b.py` : démonstration de la Phase B avec de vraies données (v1 sans 2026, puis le
+      1er semestre 2026 arrive comme un nouveau lot → v2 servie).
+- [ ] Après fusion dans `main` : tester le workflow sur GitHub (déposer un lot dans `data/incoming/` ou
+      « Run workflow » dans l'onglet *Actions*) et vérifier que le dépôt autorise l'écriture des workflows
+      (*Settings → Actions → General → Workflow permissions → Read and write*).
 
-### Partie 10 — Rapport (`feature/report`)
+### Partie 10 — Rapport ([`docs/RAPPORT.md`](RAPPORT.md))
 
 Sections attendues par l'énoncé (§ 6), adaptées à notre sujet :
-- [ ] Zone choisie et justification : Limoges, appartements uniquement.
+- [x] Zone choisie et justification : Limoges, appartements uniquement.
       **Signaler l'écart avec l'énoncé** (options proposées : Paris / Île-de-France / 77 ; deux modèles Maison / Appartement).
-- [ ] Sources : DVF géolocalisées (index par commune 2021–2025 + fichier national du 1er semestre 2026), INSEE si utilisé.
-- [ ] EDA : reprendre la synthèse du notebook et les figures `reports/figures/eda_*.png`.
-- [ ] Prétraitement : règles de nettoyage et effet de chaque étape (tableau de la section 9 de l'EDA).
-- [ ] Modélisation : baseline vs RandomForest, RMSE / MAE / R², limites (petit jeu de données).
-- [ ] Architecture du projet (et du pipeline si les parties 7–8 sont gardées).
-- [ ] Captures de l'application.
+- [x] Sources : DVF géolocalisées (index par commune 2021–2025 + fichier national du 1er semestre 2026), INSEE si utilisé.
+- [x] EDA : reprendre la synthèse du notebook et les figures `reports/figures/eda_*.png`.
+- [x] Prétraitement : règles de nettoyage et effet de chaque étape (tableau de la section 9 de l'EDA).
+- [x] Modélisation : baseline vs RandomForest, RMSE / MAE / R², limites (petit jeu de données).
+- [x] Architecture du projet (et du pipeline si les parties 7–8 sont gardées).
+- [x] Captures de l'application (`reports/figures/app_*.png`).
+- [ ] Relecture par le groupe, puis export PDF si le rendu l'exige.
 
 ## 5. Rappels Git
 

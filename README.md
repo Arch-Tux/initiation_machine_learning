@@ -2,27 +2,40 @@
 
 Projet de machine learning de bout en bout : prédiction du prix de vente d'un
 appartement à Limoges (Haute-Vienne, commune 87085) à partir des données DVF, avec un pipeline automatisé
-**nouvelles données → réentraînement → redéploiement** déclenché par GitHub Actions.
+**nouvelles données → réentraînement → redéploiement** déclenché par GitHub Actions, et une application
+**Streamlit** qui montre les indicateurs de l'entraînement, estime un prix et pilote le pipeline.
 
-Énoncé : `Exercice_ML_Estimation_Immobiliere.pdf`
+- Énoncé : `Exercice_ML_Estimation_Immobiliere.pdf`
+- **Rapport** : [`docs/RAPPORT.md`](docs/RAPPORT.md)
+- Ce qu'il reste à faire : [`docs/RESTE_A_FAIRE.md`](docs/RESTE_A_FAIRE.md). Plan commun et règles Git : [`CLAUDE.md`](CLAUDE.md).
 
-Ce qu'il reste à faire : [`docs/RESTE_A_FAIRE.md`](docs/RESTE_A_FAIRE.md). Plan commun et règles Git : [`CLAUDE.md`](CLAUDE.md).
+## Résultats (modèle servi : v1, Random Forest)
+
+| | RMSE | MAE | R² | Erreur médiane | À ±20 % du prix |
+|---|---:|---:|---:|---:|---:|
+| Test (1er semestre 2026, 606 ventes) | 29 981 € | 18 188 € | 0,66 | 16,8 % | 58 % |
+| Validation croisée temporelle (train) | 25 473 € ± 893 | 17 436 € | 0,73 | — | — |
+
+Baseline (régression linéaire log-log) : RMSE test 28 733 €, écart non significatif (IC 95 % bootstrap).
+Détails et limites dans le [rapport](docs/RAPPORT.md).
 
 ## Structure
 
 ```
-config.yaml          configuration centrale (zone, filtres, seuils, modèles)
-src/                 scripts du pipeline (download, quality, preprocess, train, evaluate, package, pipeline)
-app/                 application Flask (formulaire + API /predict)
+config.yaml          configuration centrale (zone, filtres, seuils, features, modèles, chemins)
+src/                 scripts : download, preprocess, features, quality, train, evaluate, package,
+                     pipeline (orchestrateur), predict (estimation), demo_phase_b (démo Phase B)
+streamlit_app.py     point d'entrée de l'application
+app/                 pages Streamlit (entraînement, estimation, pipeline), graphiques, chargement des données
 notebooks/           analyse exploratoire (EDA)
-docs/                documentation du groupe (reste à faire…)
-tests/               tests
+docs/                rapport, reste à faire
+tests/               tests (pytest + streamlit.testing)
 data/raw/            DVF brutes de Limoges (versionnées)
-data/processed/      jeu nettoyé
+data/processed/      jeu nettoyé (base.parquet, versionné pour le CI)
 data/incoming/       nouveaux lots de données → déclenchent le pipeline
 data/archive/        lots déjà traités
-models/              modèles versionnés (v1, v2, …) + registry.json
-reports/             rapports qualité et métriques
+models/              modèles versionnés (v1, v2, …) + registry.json (version servie)
+reports/             rapports qualité, historique des runs, figures
 .github/workflows/   workflow CI du pipeline automatisé
 ```
 
@@ -34,41 +47,64 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+Python 3.10. `scipy` est épinglé en 1.14.1 (les wheels 1.15 ne se chargent pas sur macOS 27).
+
 ## Données
 
 ```bash
 # Les fichiers bruts de Limoges sont déjà versionnés dans data/raw/ (mêmes données pour tout le groupe).
 # Pour les re-télécharger depuis data.gouv.fr :
-python -m src.download          # DVF géolocalisées Limoges (87085), 5 dernières années → data/raw/
+python -m src.download          # DVF géolocalisées Limoges (87085) → data/raw/
 python -m src.download --force  # re-télécharger
 ```
 
-Source : [DVF géolocalisées](https://files.data.gouv.fr/geo-dvf/latest/csv/) (data.gouv.fr).
+Source : [DVF géolocalisées](https://files.data.gouv.fr/geo-dvf/latest/csv/) (data.gouv.fr), janvier 2021 → juin 2026.
 
+## Application Streamlit
 
-## Flask app
-Cette application web permet à un utilisateur de renseigner les caractéristiques d'un bien immobilier via une interface web afin d'obtenir une estimation de son prix grâce à un modèle de Machine Learning.
+```bash
+streamlit run streamlit_app.py      # http://localhost:8501, depuis la racine du projet
+```
 
-L'application est développée avec Flask (Python) pour la partie backend, et **HTML, CSS et JavaScript** pour l'interface utilisateur.
+| Page | Contenu |
+|---|---|
+| **Entraînement du modèle** | récapitulatif de l'entraînement, indicateurs de test vs baseline, validation croisée, prédit vs réel, erreurs par segment et carte, importance des variables, nettoyage et contrôles qualité, paramètres |
+| **Estimer un appartement** | surface, pièces, dépendances, rue ou GPS, date → prix, fourchette, second avis de la baseline, courbe prix / surface, ventes comparables |
+| **Pipeline et versions** | registre des versions, dépôt d'un lot, bouton « Relancer le pipeline », historique des runs |
 
-### Structure du dossier
-app/  
-├── __init__.py  
-├── routes.py  
-├── services.py  
-├── templates/  
-│   ├── base.html  
-│   ├── index.html  
-│   └── result.html  
-└── static/  
-    ├── css/  
-    │   └── style.css  
-    ├── js/  
-    │   └── script.js  
-    └── images/  
+L'app sert la version `current` de `models/registry.json` et suit une nouvelle version sans redémarrage.
+Estimation en ligne de commande : `python -m src.predict --surface 60 --pieces 3 --voie "BD GAMBETTA"`.
 
-### Lancer l'application
-```shell
-# Lancer la commande à partir de la racine du projet /initiation_machine_learning
-python run.py
+![Récapitulatif de l'entraînement](reports/figures/app_entrainement_recap.png)
+
+## Pipeline (Phase B)
+
+```bash
+python -m src.pipeline              # traite les lots de data/incoming/ (rien à faire s'il n'y en a pas)
+python -m src.pipeline --force      # réentraîner même sans nouveau lot
+python -m src.demo_phase_b          # démo avec de vraies données, dans un dossier temporaire
+```
+
+Étapes : qualité des données brutes → prétraitement → qualité du jeu nettoyé → entraînement → évaluation et
+**porte de déploiement** (RMSE pas pire de plus de 5 % que le modèle en prod, sur le même test) → `models/v<N>/`
+et `registry.json` → archivage du lot.
+
+Sur GitHub, `.github/workflows/pipeline.yml` lance ce pipeline à chaque push dans `data/incoming/` sur `main`
+(ou à la main depuis l'onglet *Actions*), puis commite la nouvelle version. Il faut autoriser l'écriture des
+workflows : *Settings → Actions → General → Workflow permissions → Read and write permissions*.
+
+Étape par étape :
+
+```bash
+python -m src.preprocess --version v1   # nettoyage + split + features → data/processed/base.parquet
+python -m src.quality --version v1      # porte de qualité → reports/quality_v1.json (code de sortie 1 si KO)
+python -m src.train                     # LinearRegression + RandomForest, CV temporelle → models/staging/
+python -m src.evaluate                  # métriques de test, importances, porte de déploiement
+python -m src.package                   # models/staging → models/v<N>/ + models/registry.json
+```
+
+## Tests
+
+```bash
+python -m pytest -q
 ```

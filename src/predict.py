@@ -1,0 +1,171 @@
+"""Estimation du prix d'un appartement avec la version servie du modèle (models/registry.json → "current").
+
+Utilisé par l'app Streamlit ; utilisable aussi en ligne de commande :
+    python -m src.predict --surface 60 --pieces 3 --voie "AV DU GENERAL LECLERC"
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import date
+
+import joblib
+import numpy as np
+import pandas as pd
+
+from src.config import load_config
+from src.features import prix_m2_reference, section_la_plus_proche
+from src.package import load_registry, version_dir
+
+# Abréviations des types de voie DVF → libellé lisible (pour la liste déroulante de l'app)
+TYPES_VOIE = {
+    "ALL": "Allée", "AV": "Avenue", "BD": "Boulevard", "CAR": "Carrefour", "CHE": "Chemin", "CHEM": "Chemin",
+    "CITE": "Cité", "CRS": "Cours", "DOM": "Domaine", "ESP": "Esplanade", "FG": "Faubourg", "HAM": "Hameau",
+    "IMP": "Impasse", "LOT": "Lotissement", "PAS": "Passage", "PL": "Place", "PROM": "Promenade",
+    "QUA": "Quartier", "R": "Rue", "RES": "Résidence", "RPT": "Rond-point", "RTE": "Route", "SQ": "Square",
+    "SENT": "Sentier", "VLA": "Villa",
+}
+MOTS_MINUSCULES = {"de", "du", "des", "la", "le", "les", "et", "a", "au", "aux", "en", "sur", "sous"}
+
+
+def libelle_voie(nom: str) -> str:
+    """'AV DU GENERAL LECLERC' → 'Avenue du General Leclerc'."""
+    mots = nom.split()
+    if mots and mots[0] in TYPES_VOIE:
+        mots[0] = TYPES_VOIE[mots[0]]
+    sortie = []
+    for i, m in enumerate(mots):
+        bas = m.lower()
+        if i > 0 and bas in MOTS_MINUSCULES:
+            sortie.append(bas)
+        else:
+            # D'ARSONVAL → d'Arsonval ; JEAN-JAURES → Jean-Jaures
+            sortie.append(re.sub(r"(^|[-'])(\w)", lambda g: g.group(1) + g.group(2).upper(), bas))
+            if i > 0 and re.match(r"^[dl]'", bas):
+                sortie[-1] = bas[:2] + sortie[-1][2:]
+    return " ".join(sortie)
+
+
+@dataclass
+class Estimation:
+    surface: float
+    pieces: int
+    dependances: int
+    date_vente: date
+    prix: float
+    prix_bas: float
+    prix_haut: float
+    prix_m2: float
+    prix_m2_ref_section: float
+    section: str
+    code_postal: str
+    latitude: float
+    longitude: float
+    version: str
+    modele: str
+    autres_modeles: dict = field(default_factory=dict)   # nom du modèle → prix estimé (second avis)
+
+
+class Estimateur:
+    """Charge une version du modèle (le modèle servi + les autres modèles de la version) et ses objets
+    de prétraitement."""
+
+    def __init__(self, version: str | None = None, cfg: dict | None = None) -> None:
+        self.cfg = cfg or load_config()
+        registry = load_registry(self.cfg)
+        self.version = version or registry["current"]
+        if not self.version:
+            raise FileNotFoundError("Aucun modèle servi : lancer `python -m src.pipeline`.")
+        dossier = version_dir(self.cfg, self.version)
+        self.metrics = json.loads((dossier / "metrics.json").read_text(encoding="utf-8"))
+        self.nom_modele = self.metrics["modele_servi"]
+        self.modeles = {f.stem.removeprefix("model_"): joblib.load(f) for f in sorted(dossier.glob("model_*.joblib"))}
+        self.modele = self.modeles[self.nom_modele]
+        prep = joblib.load(dossier / "preprocessing.joblib")
+        self.tables = prep["tables"]
+        self.features = prep["features"]["numeriques"] + prep["features"]["categorielles"]
+        self.log_target = prep["log_target"]
+        voies = self.tables["voies"].copy()
+        voies["libelle"] = voies["adresse_nom_voie"].map(libelle_voie) + " (" + voies["code_postal"] + ")"
+        self.voies = voies.sort_values("libelle").reset_index(drop=True)
+
+    def localiser_voie(self, nom_voie: str) -> dict:
+        ligne = self.voies[self.voies["adresse_nom_voie"] == nom_voie]
+        if ligne.empty:
+            raise ValueError(f"Voie inconnue : {nom_voie}")
+        r = ligne.iloc[0]
+        return {"latitude": float(r["latitude"]), "longitude": float(r["longitude"]),
+                "section": str(r["section"]), "code_postal": str(r["code_postal"])}
+
+    def localiser_point(self, latitude: float, longitude: float) -> dict:
+        section, code_postal = section_la_plus_proche(latitude, longitude, self.tables)
+        return {"latitude": latitude, "longitude": longitude, "section": section, "code_postal": code_postal}
+
+    def _features(self, surfaces, pieces: int, dependances: int, lieu: dict, jour: date) -> pd.DataFrame:
+        ref = float(prix_m2_reference(pd.Series([lieu["section"]]), self.tables).iloc[0])
+        return pd.DataFrame([{
+            "surface_reelle_bati": float(s), "nombre_pieces_principales": int(pieces),
+            "nb_dependances": int(dependances), "latitude": lieu["latitude"], "longitude": lieu["longitude"],
+            "annee": jour.year, "mois": jour.month, "prix_m2_ref_section": ref, "code_postal": lieu["code_postal"],
+        } for s in surfaces])[self.features]
+
+    def _predire(self, nom: str, X: pd.DataFrame) -> np.ndarray:
+        brut = self.modeles[nom].predict(X)
+        return np.exp(brut) if self.log_target else brut
+
+    def estimer(self, surface: float, pieces: int, dependances: int = 0, voie: str | None = None,
+                latitude: float | None = None, longitude: float | None = None,
+                date_vente: date | None = None) -> Estimation:
+        c = self.cfg["cleaning"]
+        if not c["min_surface"] <= surface <= c["max_surface"]:
+            raise ValueError(f"La surface doit être entre {c['min_surface']} et {c['max_surface']} m².")
+        if pieces < 0 or dependances < 0:
+            raise ValueError("Le nombre de pièces et de dépendances doit être positif.")
+        if voie:
+            lieu = self.localiser_voie(voie)
+        elif latitude is not None and longitude is not None:
+            lieu = self.localiser_point(latitude, longitude)
+        else:
+            raise ValueError("Indiquer une voie ou des coordonnées.")
+        jour = date_vente or date.today()
+
+        X = self._features([surface], pieces, dependances, lieu, jour)
+        prix = float(self._predire(self.nom_modele, X)[0])
+        autres = {nom: float(self._predire(nom, X)[0]) for nom in self.modeles if nom != self.nom_modele}
+        inter = self.metrics["intervalle"]
+        return Estimation(
+            surface=float(surface), pieces=int(pieces), dependances=int(dependances), date_vente=jour,
+            prix=prix, prix_bas=prix * inter["ratio_bas"], prix_haut=prix * inter["ratio_haut"],
+            prix_m2=prix / surface, prix_m2_ref_section=float(X["prix_m2_ref_section"].iat[0]),
+            section=lieu["section"], code_postal=lieu["code_postal"], latitude=lieu["latitude"],
+            longitude=lieu["longitude"], version=self.version, modele=self.nom_modele, autres_modeles=autres,
+        )
+
+    def courbe_surface(self, e: Estimation, facteurs=np.linspace(0.6, 1.4, 33)) -> pd.DataFrame:
+        """Prix estimé par chaque modèle quand seule la surface varie (même adresse, pièces, date)."""
+        c = self.cfg["cleaning"]
+        surfaces = np.clip(np.round(e.surface * facteurs), c["min_surface"], c["max_surface"])
+        lieu = {"latitude": e.latitude, "longitude": e.longitude, "section": e.section, "code_postal": e.code_postal}
+        X = self._features(surfaces, e.pieces, e.dependances, lieu, e.date_vente)
+        return pd.concat([pd.DataFrame({"surface": surfaces, "modele": nom, "prix": self._predire(nom, X)})
+                          for nom in self.modeles], ignore_index=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Estimer le prix d'un appartement à Limoges")
+    parser.add_argument("--surface", type=float, required=True)
+    parser.add_argument("--pieces", type=int, required=True)
+    parser.add_argument("--dependances", type=int, default=0)
+    parser.add_argument("--voie", help="nom de voie DVF, ex. 'AV DU GENERAL LECLERC'")
+    parser.add_argument("--lat", type=float)
+    parser.add_argument("--lon", type=float)
+    a = parser.parse_args()
+    e = Estimateur().estimer(a.surface, a.pieces, a.dependances, a.voie, a.lat, a.lon)
+    print(f"{e.prix:,.0f} € (fourchette {e.prix_bas:,.0f} – {e.prix_haut:,.0f} €), {e.prix_m2:,.0f} €/m², "
+          f"section {e.section[-2:]}, modèle {e.modele} {e.version}".replace(",", " "))
+
+
+if __name__ == "__main__":
+    main()

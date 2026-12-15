@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.config import chemin, load_config
+from src.config import affiche, chemin, load_config
 from src.features import add_model_features, fit_reference_tables, section_cadastrale
 
 log = logging.getLogger(__name__)
@@ -141,7 +141,8 @@ def preprocess(df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, dict, dict]:
 
     d = d[d["valeur_fonciere"].ge(c["min_price"])
           & d["surface_reelle_bati"].between(c["min_surface"], c["max_surface"])]
-    j.note(f"5. Prix ≥ {c['min_price']} €, surface entre {c['min_surface']} et {c['max_surface']} m²", d)
+    prix_min = f"{c['min_price']:,}".replace(",", "\u202f")   # 10 000 (espace fine insécable)
+    j.note(f"5. Prix ≥ {prix_min} €, surface entre {c['min_surface']} et {c['max_surface']} m²", d)
 
     d = d.dropna(subset=["latitude", "longitude", "code_postal", "id_parcelle", "nombre_pieces_principales"])
     j.note("6. Coordonnées, code postal, parcelle et pièces renseignés", d)
@@ -188,11 +189,14 @@ def run(cfg: dict, version: str | None = None, extra_files: list[Path] | None = 
     out = chemin(cfg["data"]["processed_dir"]) / "base.parquet"
     out.parent.mkdir(parents=True, exist_ok=True)
     base.to_parquet(out, index=False)
-    log.info("Écrit %s (%d lignes : %d train, %d test)", out.relative_to(chemin(".")),
+    log.info("Écrit %s (%d lignes : %d train, %d test)", affiche(out),
              resume["nb_lignes"], resume["nb_train"], resume["nb_test"])
 
-    rapport = chemin(cfg["paths"]["reports_dir"]) / f"preprocess_{version or 'courant'}.json"
-    rapport.write_text(json.dumps(resume, ensure_ascii=False, indent=2), encoding="utf-8")
+    # Résumé du dernier prétraitement (versionné avec base.parquet, repris dans models/v<N>/metrics.json)
+    texte = json.dumps(resume, ensure_ascii=False, indent=2)
+    (out.parent / "preprocess.json").write_text(texte, encoding="utf-8")
+    if version:
+        (chemin(cfg["paths"]["reports_dir"]) / f"preprocess_{version}.json").write_text(texte, encoding="utf-8")
     return resume
 
 
