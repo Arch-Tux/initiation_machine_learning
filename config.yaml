@@ -22,35 +22,84 @@ data:
 filters:
   nature_mutation: Vente
   type_local: [Appartement]   # on ne modélise que les appartements
+  # Types de logement au sens DVF : une mutation qui en contient plusieurs est une vente "en bloc"
+  logements: [Maison, Appartement]
+  # Ventes qui contiennent aussi un commerce : la valeur foncière couvre les deux (décision du 15/12/2026)
+  exclude_local_commercial: true
+  local_commercial: "Local industriel. commercial ou assimilé"
+  dependance: "Dépendance"   # caves, parkings, garages (comptés comme feature nb_dependances)
 
 cleaning:
   # Bornes "physiques" (valeurs aberrantes évidentes)
   min_surface: 9           # m², surface minimale habitable légale
   max_surface: 1000
   min_price: 10000         # €
-  # Outliers de prix au m², par type de bien (percentiles)
+  # Outliers de prix au m² (percentiles calculés sur le jeu d'entraînement, appliqués partout)
   price_m2_low_pct: 0.01
   price_m2_high_pct: 0.99
+
+features:
+  numeric:
+    - surface_reelle_bati
+    - nombre_pieces_principales
+    - nb_dependances
+    - latitude
+    - longitude
+    - annee
+    - mois
+    - prix_m2_ref_section
+  categorical:
+    - code_postal
+  # Prix au m² de référence par section cadastrale (id_parcelle[:10]), calculé sur le train uniquement.
+  # Une section avec moins de `ref_min_sales` ventes (ou inconnue) prend la médiane globale.
+  ref_min_sales: 10
 
 split:
   method: chronological
   test_months: 6           # les 6 derniers mois servent de jeu de test
 
+quality:
+  # Porte de qualité : le pipeline s'arrête si une de ces règles n'est pas respectée
+  required_raw_columns:
+    - id_mutation
+    - date_mutation
+    - nature_mutation
+    - valeur_fonciere
+    - code_postal
+    - code_commune
+    - id_parcelle
+    - type_local
+    - surface_reelle_bati
+    - nombre_pieces_principales
+    - adresse_nom_voie
+    - longitude
+    - latitude
+  min_rows_train: 1000          # lignes minimum dans le jeu d'entraînement nettoyé
+  min_rows_test: 100            # lignes minimum dans le jeu de test nettoyé
+  max_missing_pct: 1.0          # % max de valeurs manquantes par colonne du jeu nettoyé
+  max_missing_pct_raw: 20.0     # % max de manquants (prix, surface) sur les appartements bruts
+
 model:
   random_state: 42
   log_target: true
+  cv_folds: 5              # validation croisée temporelle (TimeSeriesSplit) sur le train
   random_forest:
     n_estimators: 200
     max_depth: 20
     min_samples_leaf: 3
     n_jobs: -1
+  permutation_repeats: 5   # importance des variables par permutation (sur le test)
+  interval_quantiles: [0.1, 0.9]   # fourchette d'estimation (quantiles du ratio réel / prédit sur le test)
 
 deployment:
   # Le nouveau modèle est déployé si son RMSE n'est pas pire que celui
-  # du modèle en prod de plus de `tolerance` (5 % = 0.05)
+  # du modèle en prod de plus de `tolerance` (5 % = 0.05), les deux évalués sur le même jeu de test
   tolerance: 0.05
 
 paths:
   models_dir: models
+  staging_dir: models/staging   # modèles entraînés pas encore packagés (non versionné)
   registry: models/registry.json
   reports_dir: reports
+  pipeline_history: reports/pipeline_runs.json
+  pipeline_log: reports/pipeline_last.log

@@ -24,10 +24,13 @@ TP « Estimation immobilière » (énoncé : `Exercice_ML_Estimation_Immobiliere
 |---|---|
 | Zone | **Limoges** uniquement (commune INSEE `87085`, département 87). Remplace Paris (choix du 15/12/2026). |
 | Données | DVF géolocalisées de **janvier 2021 à juin 2026** : 2021 → 2025 depuis l'index par commune `geo-dvf/latest`, + **1er semestre 2026** extrait du fichier national de la livraison d'octobre 2026 (data.gouv.fr). Fichiers bruts versionnés dans `data/raw/`. |
-| Environnement | Travail **en local** (venv Python 3.10). Pas de Colab. Les notebooks servent uniquement à l'EDA. |
+| Environnement | Travail **en local** (venv Python 3.10). Pas de Colab. Les notebooks servent uniquement à l'EDA. `scipy` est épinglé en 1.14.1 (les wheels 1.15 ne se chargent pas sur macOS 27). |
 | Code | Toute la logique est dans des scripts `src/*.py` lançables avec `python -m src.<module>` |
 | Configuration | Tous les paramètres (seuils, chemins, hyperparamètres) sont dans `config.yaml`, jamais en dur dans le code |
 | Biens | **Ventes d'appartements uniquement** (`nature_mutation == "Vente"`, `type_local == "Appartement"`) |
+| Locaux commerciaux | Les ventes qui contiennent aussi un `Local industriel. commercial ou assimilé` sont **exclues** (valeur foncière gonflée par le commerce). Choix du 15/12/2026. |
+| Prix de référence | Prix au m² médian **par section cadastrale** (`id_parcelle[:10]`), calculé sur le train uniquement, repli sur la médiane globale sous `ref_min_sales` (10) ventes. Choix du 15/12/2026. |
+| Features | surface, pièces, **nombre de dépendances** (cave, parking : leur prix est inclus dans la vente), lat/lon, année, mois, code postal, prix de référence de la section (liste dans `config.yaml`) |
 | Modèles | **Un seul type de bien** (Appartement) : une baseline LinearRegression et un RandomForest. Métriques : RMSE, MAE, R² |
 | Cible | `valeur_fonciere`, apprise en log (`log_target: true`) |
 | Split | **Chronologique** : les 6 derniers mois (1er semestre 2026) forment le jeu de test |
@@ -62,7 +65,7 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 | 2e | `feature/data-2026` | Ajout du 1er semestre 2026, EDA mise à jour | ✅ fusionnée |
 | 2f | `feature/reste-a-faire` | `docs/RESTE_A_FAIRE.md` (liste des tâches restantes) | ✅ terminée |
 | 3 | `feature/eda` | `notebooks/01_eda.ipynb`, figures `reports/figures/eda_*.png` | ✅ fusionnée |
-| 4 | `feature/preprocessing` | `src/quality.py`, `src/preprocess.py`, `data/processed/base.parquet` | ⏳ |
+| 4 | `feature/preprocessing` | `src/quality.py`, `src/preprocess.py`, `src/features.py`, `data/processed/base.parquet` | ✅ terminée |
 | 5 | `feature/modeling` | `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/` | ⏳ |
 | 6 | `feature/flask-app` | App Flask (`app/`, `run.py`) + tests (`tests/`) | 🟡 en cours (interface faite, modèle à brancher, UI à adapter à Limoges) |
 | 7 | `feature/pipeline` | `src/pipeline.py` (orchestrateur) | ⏳ à confirmer |
@@ -127,6 +130,9 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m src.download              # données brutes Limoges → data/raw/ (déjà dans le dépôt : inutile après un git pull)
+python -m src.preprocess --version v1   # nettoyage + split + features → data/processed/base.parquet, reports/preprocess_v1.json
+python -m src.quality --version v1      # porte de qualité → reports/quality_v1.json (code de sortie 1 si KO)
+python -m pytest -q                     # tests
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb   # ré-exécuter l'EDA (régénère reports/figures/)
 python run.py                       # lancer l'app Flask (http://127.0.0.1:5000)
 ```
