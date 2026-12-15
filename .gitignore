@@ -13,6 +13,9 @@ data/raw/*
 !data/raw/.gitkeep
 !data/raw/dvf_*_87085.csv
 
+# Modèles entraînés pas encore packagés (le pipeline les déplace dans models/v<N>/)
+models/staging/
+
 # Divers
 .env
 .DS_Store

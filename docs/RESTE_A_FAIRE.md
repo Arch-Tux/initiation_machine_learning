@@ -12,7 +12,8 @@
 | 2 → 2e | Données : Limoges (commune 87085), appartements, janvier 2021 → juin 2026, fichiers versionnés dans `data/raw/` | ✅ fait |
 | 3 | EDA (`notebooks/01_eda.ipynb` + figures `reports/figures/eda_*.png`) | ✅ fait |
 | 6 | App Flask : l'interface existe, mais `/predict` renvoie 110 000 € en dur et l'UI vise encore la Seine-et-Marne | 🟡 commencée |
-| 4, 5 | Prétraitement, modélisation | ❌ pas commencées |
+| 4 | Prétraitement + qualité : 7 367 ventes (6 761 train, 606 test) | ✅ fait |
+| 5 | Modélisation | ❌ pas commencée |
 
 Chiffres clés de l'EDA (utiles pour la suite) :
 - ≈ **7 470 ventes d'appartements** après nettoyage, dont ≈ **630** dans les 6 derniers mois (jeu de test ≈ 1er semestre 2026) ;
@@ -41,16 +42,16 @@ décisions ──► 4. prétraitement ──► 5. modèles ──► 6b. app b
 
 À trancher en groupe, puis à reporter dans le tableau « Décisions » de `CLAUDE.md`.
 
-- [ ] **Exclure les ventes qui contiennent un local commercial** (`Local industriel. commercial ou assimilé`).
+- [x] **Exclure les ventes qui contiennent un local commercial** → **oui** (15/12/2026) (`Local industriel. commercial ou assimilé`).
   La valeur foncière couvre alors l'appartement **et** le commerce : prix au m² absurde (jusqu'à 70 000 €/m²).
   44 de ces ventes passent tous les autres filtres. **Recommandé : oui.**
-- [ ] **Prix au m² de référence par section cadastrale** plutôt que par code postal.
+- [x] **Prix au m² de référence par section cadastrale** plutôt que par code postal → **section cadastrale** (15/12/2026).
   Limoges n'a que 3 codes postaux (dont 87280 presque vide). La section cadastrale (`id_parcelle[:10]`)
   donne des médianes de **860 à 2 280 €/m²** (sections avec au moins 30 ventes).
   **Recommandé : section cadastrale**, avec repli sur la médiane globale pour les sections trop petites.
 - [ ] **Parties 7–8 (pipeline automatique + CI GitHub Actions)** : le sujet a été modifié (pas de lot v2).
   Les garde-t-on ? Si non, les rayer de `CLAUDE.md` et du README.
-- [ ] *(Optionnel)* **Actualiser les prix avec l'indice Notaires-INSEE** (recommandé par l'énoncé, § 4.2).
+- [x] *(Optionnel)* **Actualiser les prix avec l'indice Notaires-INSEE** → **non**, mentionné comme limite dans le rapport (recommandé par l'énoncé, § 4.2).
   Sinon, le mentionner comme limite dans le rapport.
 
 ## 4. Détail des tâches
@@ -61,28 +62,32 @@ Fichiers : `src/preprocess.py`, `src/quality.py`, `data/processed/base.parquet`,
 Toutes les valeurs (seuils, chemins) viennent de `config.yaml` via `src/config.py` (`load_config()`), jamais en dur.
 
 `src/preprocess.py` (`python -m src.preprocess`) :
-- [ ] Charger tous les fichiers `data/raw/dvf_*_87085.csv` (codes lus en texte : `code_postal`, `id_parcelle`…).
-- [ ] Filtrer `nature_mutation == "Vente"`.
-- [ ] Mutations multi-lignes : grouper par `id_mutation`, garder les mutations qui contiennent **exactement un logement
+- [x] Charger tous les fichiers `data/raw/dvf_*_87085.csv` (codes lus en texte : `code_postal`, `id_parcelle`…).
+- [x] Filtrer `nature_mutation == "Vente"`.
+- [x] Mutations multi-lignes : grouper par `id_mutation`, garder les mutations qui contiennent **exactement un logement
       (Maison ou Appartement), et que ce soit un appartement** ; ne garder que la ligne de cet appartement.
-- [ ] (selon décision) retirer les mutations qui contiennent un local commercial.
-- [ ] Retirer prix ou surface manquants ou ≤ 0, appliquer les bornes de `config.yaml`
+- [x] (selon décision) retirer les mutations qui contiennent un local commercial.
+- [x] Retirer prix ou surface manquants ou ≤ 0, appliquer les bornes de `config.yaml`
       (`min_price`, `min_surface`, `max_surface`), puis le prix au m² hors P1–P99.
-- [ ] Features : `surface_reelle_bati`, `nombre_pieces_principales`, `latitude`, `longitude`, `annee`, `mois`,
+- [x] Features : `surface_reelle_bati`, `nombre_pieces_principales`, `latitude`, `longitude`, `annee`, `mois`,
       `code_postal`, prix au m² de référence par zone (section cadastrale ou code postal, selon décision).
       Ne **pas** utiliser `surface_terrain` (vide à 99 % pour les appartements).
-- [ ] Split **chronologique** : les `test_months` (6) derniers mois = test.
-- [ ] Le prix de référence par zone est calculé **sur le train uniquement** (sinon fuite de données),
+- [x] Split **chronologique** : les `test_months` (6) derniers mois = test.
+- [x] Le prix de référence par zone est calculé **sur le train uniquement** (sinon fuite de données),
       puis appliqué au test ; repli sur la médiane globale si la zone est inconnue ou trop petite.
-- [ ] Écrire `data/processed/base.parquet` (avec une colonne qui indique train / test) et le **versionner**.
+- [x] Écrire `data/processed/base.parquet` (avec une colonne qui indique train / test) et le **versionner**.
 
 `src/quality.py` (`python -m src.quality`) :
-- [ ] Vérifier le schéma (colonnes obligatoires et types), les taux de manquants, la part d'outliers.
-- [ ] Écrire `reports/quality_<version>.json`.
-- [ ] **Sortir avec un code d'erreur** (`sys.exit(1)`) si le schéma n'est pas bon.
+- [x] Vérifier le schéma (colonnes obligatoires et types), les taux de manquants, la part d'outliers.
+- [x] Écrire `reports/quality_<version>.json`.
+- [x] **Sortir avec un code d'erreur** (`sys.exit(1)`) si le schéma n'est pas bon.
 
 Terminé quand : les deux scripts tournent sans erreur, le parquet est versionné, et le nombre de lignes
 est cohérent avec l'EDA (≈ 7 470, ou ≈ 7 430 si on retire les locaux commerciaux).
+
+✅ **Fait** : 7 367 ventes (6 761 train 2021–2025, 606 test 1er semestre 2026). Écart avec l'EDA : 25 ventes sans
+coordonnées retirées, et les percentiles P1–P99 sont calculés sur le train (pas sur tout le jeu). Feature ajoutée :
+`nb_dependances` (nombre de caves / parkings vendus avec l'appartement).
 
 ### Partie 5 — Modélisation (`feature/modeling`)
 
