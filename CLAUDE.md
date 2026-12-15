@@ -14,20 +14,22 @@ TP « Estimation immobilière » (énoncé : `Exercice_ML_Estimation_Immobiliere
 - **Phase B** : un nouveau lot de données déposé dans `data/incoming/` déclenche automatiquement
   (GitHub Actions) les étapes qualité → prétraitement → réentraînement → évaluation → modèle
   versionné → redéploiement, sans aucune étape manuelle.
+  ⚠️ **Sujet modifié (15/12/2026)** : il n'y a **pas de lot v2**. Le reste de la Phase B
+  (pipeline, CI, déploiement) est **à confirmer** avec le groupe avant les parties 6 à 8.
 
 ## Décisions déjà prises (ne pas les remettre en cause sans en parler au groupe)
 
 | Sujet | Décision |
 |---|---|
 | Zone | **Limoges** uniquement (commune INSEE `87085`, département 87). Remplace Paris (choix du 15/12/2026). |
-| Données | DVF géolocalisées, fichiers **par commune**, les 5 dernières années de l'index `geo-dvf/latest` (2021 → 2025) |
+| Données | DVF géolocalisées de **janvier 2021 à juin 2026** : 2021 → 2025 depuis l'index par commune `geo-dvf/latest`, + **1er semestre 2026** extrait du fichier national de la livraison d'octobre 2026 (data.gouv.fr). Fichiers bruts versionnés dans `data/raw/`. |
 | Environnement | Travail **en local** (venv Python 3.10). Pas de Colab. Les notebooks servent uniquement à l'EDA. |
 | Code | Toute la logique est dans des scripts `src/*.py` lançables avec `python -m src.<module>` |
 | Configuration | Tous les paramètres (seuils, chemins, hyperparamètres) sont dans `config.yaml`, jamais en dur dans le code |
 | Biens | **Ventes d'appartements uniquement** (`nature_mutation == "Vente"`, `type_local == "Appartement"`) |
 | Modèles | **Un seul type de bien** (Appartement) : une baseline LinearRegression et un RandomForest. Métriques : RMSE, MAE, R² |
 | Cible | `valeur_fonciere`, apprise en log (`log_target: true`) |
-| Split | **Chronologique** : les 6 derniers mois forment le jeu de test |
+| Split | **Chronologique** : les 6 derniers mois (1er semestre 2026) forment le jeu de test |
 | Déclencheur Phase B | **GitHub Actions** sur un push dans `data/incoming/**` (+ lancement manuel) |
 | Règle de déploiement | Le nouveau modèle n'est déployé que si son RMSE n'est pas pire de plus de 5 % que celui du modèle en prod |
 | Langue | Code, commentaires, commits et rapport en **français** |
@@ -55,17 +57,17 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 | 2 | `feature/data-download` | `src/config.py`, `src/download.py` | ✅ fusionnée |
 | 2b | `feature/team-guide` | ce fichier + `.claude/settings.json` | ✅ fusionnée |
 | 2c | `feature/zone-limoges` | Changement de zone Paris → Limoges, appartements uniquement | ✅ fusionnée |
-| 2d | `feature/raw-data` | Données brutes de Limoges versionnées dans `data/raw/` | ✅ terminée |
+| 2d | `feature/raw-data` | Données brutes de Limoges versionnées dans `data/raw/` | ✅ fusionnée |
+| 2e | `feature/data-2026` | Ajout du 1er semestre 2026, EDA mise à jour | ✅ terminée |
 | 3 | `feature/eda` | `notebooks/01_eda.ipynb`, figures `reports/figures/eda_*.png` | ✅ fusionnée |
 | 4 | `feature/preprocessing` | `src/quality.py`, `src/preprocess.py`, `data/processed/base.parquet` | ⏳ |
 | 5 | `feature/modeling` | `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/` | ⏳ |
 | 6 | `feature/app-v1` | App Flask (`app/`) + tests (`tests/`) | ⏳ |
-| 7 | `feature/pipeline` | `src/pipeline.py` (orchestrateur) | ⏳ |
-| 8 | `feature/ci-workflow` | `.github/workflows/pipeline.yml` | ⏳ |
-| 9 | `feature/data-v2` | `src/generate_v2.py` + push du lot v2 (preuve Phase B) | ⏳ |
+| 7 | `feature/pipeline` | `src/pipeline.py` (orchestrateur) | ⏳ à confirmer |
+| 8 | `feature/ci-workflow` | `.github/workflows/pipeline.yml` | ⏳ à confirmer |
+| ~~9~~ | ~~`feature/data-v2`~~ | ~~Lot v2~~ : **supprimée** (sujet modifié, pas de lot v2) | ❌ |
 | 10 | `feature/report` | Rapport final + captures | ⏳ |
 
-Le workflow CI (partie 8) doit être fusionné dans `main` **avant** le push du lot v2 (partie 9).
 
 ## Détail des parties restantes
 
@@ -104,7 +106,7 @@ Le workflow CI (partie 8) doit être fusionné dans `main` **avant** le push du 
 - L'app charge la version `current` de `models/registry.json` et affiche la version et les métriques.
 - Lancement : `flask --app app/app run`.
 
-### 7–9. Pipeline automatisé
+### 7–8. Pipeline automatisé (à confirmer)
 - `python -m src.pipeline` enchaîne ingestion → qualité → prétraitement → entraînement → évaluation
   → packaging.
 - Workflow GitHub Actions :
@@ -114,9 +116,8 @@ Le workflow CI (partie 8) doit être fusionné dans `main` **avant** le push du 
   4. créer `models/v<N+1>`, déplacer le lot traité vers `data/archive/` ;
   5. faire un commit automatique (bot) ;
   6. publier les rapports comme artefacts du workflow.
-- Lot v2 : des transactions DVF **mises de côté**, absentes du lot v1, avec le même schéma, déposées
-  dans `data/incoming/batch_v2.csv`.
-- Preuves pour le rapport : logs du run CI, durée, métriques v1 vs v2, même entrée prédite par v1 et par v2.
+- **Pas de lot v2** (sujet modifié) : les données les plus récentes (1er semestre 2026) font partie du jeu
+  de départ.
 
 ## Commandes utiles
 

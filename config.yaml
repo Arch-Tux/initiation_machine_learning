@@ -6,9 +6,14 @@ zone:
   commune: "87085"         # code INSEE de Limoges (fichiers DVF par commune)
 
 data:
-  # Index des fichiers DVF géolocalisés (un CSV par année et par département)
+  # Index des fichiers DVF géolocalisés par commune (livraison d'avril 2025, archivée) : 2021 → 2025
   dvf_base_url: https://files.data.gouv.fr/geo-dvf/latest/csv
   n_years: 5               # nombre d'années les plus récentes à télécharger
+  # Fichiers nationaux plus récents (livraison d'octobre 2026, publiés uniquement sur data.gouv.fr),
+  # filtrés sur la commune au téléchargement. Page : https://www.data.gouv.fr/fr/datasets/demandes-de-valeurs-foncieres-geolocalisees/
+  extra_files:
+    - label: "2026"        # 1er semestre 2026 (01/01 → 30/06)
+      url: https://static.data.gouv.fr/resources/demandes-de-valeurs-foncieres-geolocalisees/20261020-114825/full-2026-s1.csv.gz
   raw_dir: data/raw
   processed_dir: data/processed
   incoming_dir: data/incoming
