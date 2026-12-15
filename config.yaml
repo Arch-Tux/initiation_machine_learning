@@ -58,6 +58,21 @@ split:
   method: chronological
   test_months: 6           # les 6 derniers mois servent de jeu de test
 
+projection:
+  # Estimation dans le temps (décision du 15/12/2026). Un Random Forest ne sait pas extrapoler : au-delà de
+  # la dernière vente vue à l'entraînement, il répondrait comme pour les dernières ventes, quelle que soit la date.
+  # On rend ce comportement explicite : l'année et le mois sont figés au dernier mois connu, puis le prix est
+  # actualisé avec l'inflation (IPC INSEE) entre ce mois et le mois de la vente.
+  # Appliqué partout de la même façon : validation croisée, jeu de test, app et ligne de commande.
+  methode: ipc             # ipc = actualisation par l'inflation | aucune = prix figé au dernier mois connu
+  date_max: "2026-12-31"   # dernière date de vente acceptée par l'app (fin du 4e trimestre 2026)
+  # Au-delà du dernier mois publié par l'INSEE, l'IPC est prolongé au rythme moyen de ces N derniers mois
+  ipc_extrapolation_mois: 12
+  ipc_file: data/reference/ipc_insee.csv     # versionné (le CI n'a pas besoin de le télécharger)
+  # IPC mensuel, base 2025, ensemble des ménages, France (la série base 2015 001759970 est arrêtée fin 2025)
+  ipc_idbank: "011814630"
+  ipc_url: https://api.insee.fr/series/BDM/data/SERIES_BDM/{idbank}?startPeriod=2020-01
+
 quality:
   # Porte de qualité : le pipeline s'arrête si une de ces règles n'est pas respectée
   required_raw_columns:
@@ -95,14 +110,21 @@ model:
   # Choix du modèle servi : "cv" = meilleur RMSE moyen en validation croisée temporelle sur le train
   # (le test ne sert qu'à l'évaluation finale), "test" = meilleur RMSE sur le test
   selection: cv
+  # Après l'évaluation, le modèle servi est réentraîné sur TOUTES les ventes (train + test), pour profiter
+  # des données les plus récentes (1er semestre 2026). Les métriques restent celles du modèle entraîné sans le test.
+  refit_all: true
   bootstrap: 1000          # tirages pour les intervalles de confiance des métriques de test
   permutation_repeats: 5   # importance des variables par permutation (sur le test)
   interval_quantiles: [0.1, 0.9]   # fourchette d'estimation (quantiles du ratio réel / prédit sur le test)
 
 deployment:
   # Le nouveau modèle est déployé si son RMSE n'est pas pire que celui
-  # du modèle en prod de plus de `tolerance` (5 % = 0.05), les deux évalués sur le même jeu de test
+  # du modèle en prod de plus de `tolerance` (5 % = 0.05), les deux évalués sur les mêmes ventes.
+  # Le modèle en prod a été réentraîné sur toutes ses données : on le compare sur les ventes du test qu'il n'a
+  # pas vues (postérieures à ses données). S'il y en a moins de `min_ventes_comparaison`, on compare au RMSE
+  # de test enregistré lors de son évaluation.
   tolerance: 0.05
+  min_ventes_comparaison: 100
 
 paths:
   models_dir: models

@@ -43,6 +43,24 @@ with st.container(border=True):
         f"**{pct(t[servi]['pct_a_20pct'], 0)}** des estimations tombent à ±20 % du prix réel. "
         f"Il a été choisi parce qu'il a le {m.get('critere_selection', 'meilleur RMSE')}."
     )
+    final = d.get("modele_servi")
+    if final and final.get("refit"):
+        st.markdown(
+            f"Pour la mise en service, il a ensuite été **réentraîné sur toutes les ventes** "
+            f"({nombre(final['nb_lignes'])} ventes, {mois_annee(final['periode'][0])} → "
+            f"{mois_annee(final['periode'][1])}), test compris : les indicateurs ci-dessous sont ceux du modèle "
+            f"entraîné sans le test, seule mesure honnête de l'erreur sur des ventes jamais vues."
+        )
+    proj = m.get("projection")
+    if proj and proj.get("methode") == "ipc":
+        sans = m.get("test_sans_projection", {}).get(servi)
+        ecart = f" (RMSE sans actualisation : {euros(sans['rmse'])})" if sans else ""
+        st.caption(
+            f"Projection dans le temps : au-delà de la dernière vente vue, l'année et le mois sont figés au dernier "
+            f"mois connu et le prix est actualisé avec l'inflation (IPC INSEE, série {proj.get('ipc_idbank')}, "
+            f"publiée jusqu'à {mois_annee(proj['ipc_dernier_mois'] + '-01')}). Le test est évalué de la même façon"
+            f"{ecart}. Estimations possibles jusqu'au {date_fr(proj['date_max_estimation'])}."
+        )
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Ventes d'entraînement", nombre(d["nb_train"]),
               help=f"Du {date_fr(d['periode_train'][0])} au {date_fr(d['periode_train'][1])}")
@@ -52,7 +70,8 @@ with st.container(border=True):
               help=f"+ {nombre(infos_servi['duree_validation_croisee_s'], 1)} s de validation croisée ; "
                    f"fichier du modèle : {nombre(infos_servi['taille_fichier_mo'], 1)} Mo")
     c4.metric("Déploiement", "✅ déployée" if entree["deploye"] else "⛔ non déployée",
-              help="Porte de déploiement : RMSE pas pire de plus de 5 % que le modèle en prod, sur le même test.")
+              help="Porte de déploiement : RMSE pas pire de plus de 5 % que le modèle en prod, sur les "
+                   "ventes du test qu'il n'a pas vues.")
     st.caption(f"Porte de déploiement : {m['deploiement']['raison']} · Déclencheur : {entree.get('declencheur', '—')}")
 
 # --- Indicateurs de test ---------------------------------------------------------------------------

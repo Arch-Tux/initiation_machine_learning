@@ -2,6 +2,8 @@
 
 Le registre garde la liste des versions et "current", la version servie par l'app. La version n'est
 servie que si l'évaluation l'a autorisée (porte de déploiement, voir src/evaluate.py).
+Les modèles d'évaluation (models/staging/evaluation/, entraînés sans le test) ne sont pas versionnés :
+seuls les modèles servis, réentraînés sur toutes les ventes, le sont.
 
 Lancement : python -m src.package [--declencheur manuel]
 """
@@ -59,6 +61,7 @@ def run(cfg: dict, version: str | None = None, declencheur: str = "manuel") -> d
     metrics["version"] = version
     metrics["declencheur"] = declencheur
     metrics_file.write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
+    shutil.rmtree(staging / "evaluation", ignore_errors=True)
     shutil.move(str(staging), str(dest))
 
     servi = metrics["modele_servi"]
@@ -71,6 +74,7 @@ def run(cfg: dict, version: str | None = None, declencheur: str = "manuel") -> d
         "nb_train": metrics["donnees"]["nb_train"],
         "nb_test": metrics["donnees"]["nb_test"],
         "periode": metrics["donnees"]["periode"],
+        "modele_servi_entraine_sur": metrics["donnees"].get("modele_servi"),
         "deploye": decision["deployer"],
         "decision": decision["raison"],
     }

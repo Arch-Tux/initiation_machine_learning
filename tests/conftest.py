@@ -16,6 +16,7 @@ def cfg():
     c["features"]["ref_min_sales"] = 2
     c["quality"]["min_rows_train"] = 1
     c["quality"]["min_rows_test"] = 1
+    c["deployment"]["min_ventes_comparaison"] = 1
     return c
 
 

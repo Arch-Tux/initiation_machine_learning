@@ -1,58 +1,62 @@
-12:18:43 Run 2026-12-15T12:18:43 (déclencheur : manuel) → version v1, 0 lot(s) entrant(s) : aucun
-12:18:43 ▶ 1-2. Ingestion et qualité des données brutes
-12:18:43 — ensemble des données brutes (38256 lignes)
-12:18:43    OK  colonnes obligatoires présentes : toutes
-12:18:43    OK  commune attendue uniquement : ['87085'] (seuil 87085)
-12:18:43    OK  dates valides : 0 (seuil 0)
-12:18:43    OK  au moins une vente d'appartement : 12085 (seuil 1)
-12:18:43    OK  % manquants valeur_fonciere (appartements) : 0.01 (seuil 20.0)
-12:18:43    OK  % manquants surface_reelle_bati (appartements) : 0.0 (seuil 20.0)
-12:18:43    OK  % coordonnées manquantes (appartements) : 0.7 (seuil 20.0)
-12:18:43    OK  % prix < 10000 € (retirés au prétraitement) : 0.38
-12:18:43    OK  % surfaces hors bornes (retirées au prétraitement) : 0.07
-12:18:43 ✔ 1-2. Ingestion et qualité des données brutes (0.1 s)
-12:18:43 ▶ 3. Prétraitement
-12:18:43 Lecture de 6 fichier(s) : dvf_2021_87085.csv, dvf_2022_87085.csv, dvf_2023_87085.csv, dvf_2024_87085.csv, dvf_2025_87085.csv, dvf_2026_87085.csv
-12:18:43 0. Données brutes                                              38256 lignes (−0)
-12:18:43 1. nature_mutation == Vente                                    36537 lignes (−1719)
-12:18:43 2. Mutations à un seul logement, qui est un appartement         7663 lignes (−28874)
-12:18:43 3. Sans local commercial dans la mutation                       7585 lignes (−78)
-12:18:43 4. Prix et surface renseignés et > 0                            7584 lignes (−1)
-12:18:43 5. Prix ≥ 10000 €, surface entre 9 et 1000 m²                   7548 lignes (−36)
-12:18:43 6. Coordonnées, code postal, parcelle et pièces renseignés      7523 lignes (−25)
-12:18:43 7. Prix au m² entre P1 et P99 du train (618 – 2977 €/m²)        7367 lignes (−156)
-12:18:43 Écrit data/processed/base.parquet (7367 lignes : 6761 train, 606 test)
-12:18:43 ✔ 3. Prétraitement (0.2 s)
-12:18:43 ▶ 4. Qualité du jeu nettoyé
-12:18:43 — data/processed/base.parquet (7367 lignes)
-12:18:43    OK  schéma (colonnes) : toutes
-12:18:43    OK  schéma (types) : ok
-12:18:43    OK  % manquants max (colonne id_mutation) : 0.0 (seuil 1.0)
-12:18:43    OK  taille du train : 6761 (seuil 1000)
-12:18:43    OK  taille du test : 606 (seuil 100)
-12:18:43    OK  split chronologique (train avant test) : True
-12:18:43    OK  prix et surfaces dans les bornes : 0 (seuil 0)
-12:18:43    OK  % appartements à 0 pièce principale : 0.1 (seuil 1.0)
-12:18:43    OK  % écart prix au m² médian test / train : -5.85 (seuil 10)
-12:18:43 ✔ 4. Qualité du jeu nettoyé (0.0 s)
-12:18:43 ▶ 5. Entraînement
-12:18:43 — Régression linéaire (baseline)
-12:18:43    CV RMSE 25907 € (± 1104) | R² 0.718 | entraînement 0.0 s | 0.0 Mo
-12:18:43 — Random Forest
-12:18:45    CV RMSE 25473 € (± 893) | R² 0.727 | entraînement 0.5 s | 10.7 Mo
-12:18:45 ✔ 5. Entraînement (2.2 s)
-12:18:45 ▶ 6. Évaluation et porte de déploiement
-12:18:45 Régression linéaire (baseline)   RMSE   28733 € | MAE   17988 € | R² 0.692 | MAPE 21.0 %
-12:18:45 Random Forest                    RMSE   29981 € | MAE   18188 € | R² 0.664 | MAPE 20.9 %
-12:18:45 Modèle servi : Random Forest (meilleur RMSE moyen en validation croisée temporelle (train))
-12:18:45 Écart de RMSE Random Forest − Régression linéaire (baseline) : IC95 [-924 ; 3359] € → non significatif
-12:18:45 Importance des variables (permutation, 5 répétitions)…
-12:18:48 Porte de déploiement : Premier modèle : déployé d'office.
-12:18:48 ✔ 6. Évaluation et porte de déploiement (3.0 s)
-12:18:48 ▶ 7. Packaging et redéploiement
-12:18:48 Version v1 écrite dans models/v1 (metrics.json 0.02 Mo, model_linear_regression.joblib 0.0 Mo, model_random_forest.joblib 10.7 Mo, predictions_test.parquet 0.04 Mo, preprocessing.joblib 0.08 Mo, train.json 0.01 Mo)
-12:18:48 Premier modèle : déployé d'office. → version servie : v1
-12:18:48 ✔ 7. Packaging et redéploiement (0.0 s)
-12:18:48 ▶ 8. Archivage des lots traités
-12:18:48 ✔ 8. Archivage des lots traités (0.0 s)
-12:18:48 Fin du run : DÉPLOYÉ en 5.5 s — version servie : v1
+14:52:51 Run 2026-12-15T14:52:51 (déclencheur : manuel) → version v2, 0 lot(s) entrant(s) : aucun
+14:52:51 ▶ 1-2. Ingestion et qualité des données brutes
+14:52:51 — ensemble des données brutes (38256 lignes)
+14:52:51    OK  colonnes obligatoires présentes : toutes
+14:52:51    OK  commune attendue uniquement : ['87085'] (seuil 87085)
+14:52:51    OK  dates valides : 0 (seuil 0)
+14:52:51    OK  au moins une vente d'appartement : 12085 (seuil 1)
+14:52:51    OK  % manquants valeur_fonciere (appartements) : 0.01 (seuil 20.0)
+14:52:51    OK  % manquants surface_reelle_bati (appartements) : 0.0 (seuil 20.0)
+14:52:51    OK  % coordonnées manquantes (appartements) : 0.7 (seuil 20.0)
+14:52:51    OK  % prix < 10000 € (retirés au prétraitement) : 0.38
+14:52:51    OK  % surfaces hors bornes (retirées au prétraitement) : 0.07
+14:52:51 ✔ 1-2. Ingestion et qualité des données brutes (0.1 s)
+14:52:51 ▶ 3. Prétraitement
+14:52:51 Lecture de 6 fichier(s) : dvf_2021_87085.csv, dvf_2022_87085.csv, dvf_2023_87085.csv, dvf_2024_87085.csv, dvf_2025_87085.csv, dvf_2026_87085.csv
+14:52:51 0. Données brutes                                              38256 lignes (−0)
+14:52:51 1. nature_mutation == Vente                                    36537 lignes (−1719)
+14:52:51 2. Mutations à un seul logement, qui est un appartement         7663 lignes (−28874)
+14:52:51 3. Sans local commercial dans la mutation                       7585 lignes (−78)
+14:52:51 4. Prix et surface renseignés et > 0                            7584 lignes (−1)
+14:52:51 5. Prix ≥ 10 000 €, surface entre 9 et 1000 m²                  7548 lignes (−36)
+14:52:51 6. Coordonnées, code postal, parcelle et pièces renseignés      7523 lignes (−25)
+14:52:51 7. Prix au m² entre P1 et P99 du train (618 – 2977 €/m²)        7367 lignes (−156)
+14:52:51 Écrit data/processed/base.parquet (7367 lignes : 6761 train, 606 test)
+14:52:51 ✔ 3. Prétraitement (0.2 s)
+14:52:51 ▶ 4. Qualité du jeu nettoyé
+14:52:51 — data/processed/base.parquet (7367 lignes)
+14:52:51    OK  schéma (colonnes) : toutes
+14:52:51    OK  schéma (types) : ok
+14:52:51    OK  % manquants max (colonne id_mutation) : 0.0 (seuil 1.0)
+14:52:51    OK  taille du train : 6761 (seuil 1000)
+14:52:51    OK  taille du test : 606 (seuil 100)
+14:52:51    OK  split chronologique (train avant test) : True
+14:52:51    OK  prix et surfaces dans les bornes : 0 (seuil 0)
+14:52:51    OK  % appartements à 0 pièce principale : 0.1 (seuil 1.0)
+14:52:51    OK  % écart prix au m² médian test / train : -5.85 (seuil 10)
+14:52:51    OK  série IPC INSEE présente (projection) : data/reference/ipc_insee.csv
+14:52:51    OK  IPC publié jusqu'au dernier mois des données : 2026-11 (seuil 2026-06)
+14:52:51 ✔ 4. Qualité du jeu nettoyé (0.0 s)
+14:52:51 ▶ 5. Entraînement
+14:52:51 — Régression linéaire (baseline)
+14:52:52    CV RMSE 25538 € (± 1091) | R² 0.726 | entraînement 0.0 s | 0.0 Mo
+14:52:52 — Random Forest
+14:52:54    CV RMSE 25310 € (± 833) | R² 0.731 | entraînement 0.4 s | 11.6 Mo
+14:52:54 Modèles servis réentraînés sur toutes les ventes : 7367 (2021-01-04 → 2026-06-30)
+14:52:54 ✔ 5. Entraînement (3.0 s)
+14:52:54 ▶ 6. Évaluation et porte de déploiement
+14:52:54 Projection du test (ipc) : coefficient d'inflation de 0.9967 à 1.0243
+14:52:54 Régression linéaire (baseline)   RMSE   28379 € | MAE   18126 € | R² 0.699 | MAPE 21.8 % (sans projection : RMSE   28733 €)
+14:52:54 Random Forest                    RMSE   29466 € | MAE   18286 € | R² 0.676 | MAPE 21.0 % (sans projection : RMSE   29981 €)
+14:52:54 Modèle servi : Random Forest (meilleur RMSE moyen en validation croisée temporelle (train))
+14:52:55 Écart de RMSE Random Forest − Régression linéaire (baseline) : IC95 [-477 ; 2715] € → non significatif
+14:52:55 Importance des variables (permutation, 5 répétitions)…
+14:52:58 Porte de déploiement : RMSE 29 466 € ≤ 30 939 € (RMSE de v1 sur les 606 ventes du test postérieures à ses données + 5%) : déployé.
+14:52:58 ✔ 6. Évaluation et porte de déploiement (3.5 s)
+14:52:58 ▶ 7. Packaging et redéploiement
+14:52:58 Version v2 écrite dans models/v2 (metrics.json 0.02 Mo, model_linear_regression.joblib 0.0 Mo, model_random_forest.joblib 11.61 Mo, predictions_test.parquet 0.05 Mo, preprocessing.joblib 0.15 Mo, train.json 0.01 Mo)
+14:52:58 RMSE 29 466 € ≤ 30 939 € (RMSE de v1 sur les 606 ventes du test postérieures à ses données + 5%) : déployé. → version servie : v2
+14:52:58 ✔ 7. Packaging et redéploiement (0.0 s)
+14:52:58 ▶ 8. Archivage des lots traités
+14:52:58 ✔ 8. Archivage des lots traités (0.0 s)
+14:52:58 Fin du run : DÉPLOYÉ en 6.9 s — version servie : v2

@@ -55,5 +55,62 @@
     },
     "duree_s": 5.55,
     "version_apres": "v1"
+  },
+  {
+    "run": "2026-12-15T14:52:51",
+    "declencheur": "manuel",
+    "lots": [],
+    "version_avant": "v1",
+    "version": "v2",
+    "statut": "déployé",
+    "etapes": [
+      {
+        "etape": "1-2. Ingestion et qualité des données brutes",
+        "statut": "ok",
+        "duree_s": 0.1
+      },
+      {
+        "etape": "3. Prétraitement",
+        "statut": "ok",
+        "duree_s": 0.24
+      },
+      {
+        "etape": "4. Qualité du jeu nettoyé",
+        "statut": "ok",
+        "duree_s": 0.04
+      },
+      {
+        "etape": "5. Entraînement",
+        "statut": "ok",
+        "duree_s": 3.04
+      },
+      {
+        "etape": "6. Évaluation et porte de déploiement",
+        "statut": "ok",
+        "duree_s": 3.52
+      },
+      {
+        "etape": "7. Packaging et redéploiement",
+        "statut": "ok",
+        "duree_s": 0.0
+      },
+      {
+        "etape": "8. Archivage des lots traités",
+        "statut": "ok",
+        "duree_s": 0.0
+      }
+    ],
+    "archives": [],
+    "deploye": true,
+    "decision": "RMSE 29 466 € ≤ 30 939 € (RMSE de v1 sur les 606 ventes du test postérieures à ses données + 5%) : déployé.",
+    "modele_servi": "random_forest",
+    "metriques_test": {
+      "rmse": 29465.520903640132,
+      "mae": 18286.408236743853,
+      "r2": 0.6756238430528968,
+      "mape": 21.01520266576842
+    },
+    "duree_s": 6.94,
+    "version_apres": "v2"
   }
 ]

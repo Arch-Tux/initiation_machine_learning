@@ -57,3 +57,12 @@ def test_estimateur_coherent():
 def test_libelle_voie():
     assert libelle_voie("AV DU GENERAL LECLERC") == "Avenue du General Leclerc"
     assert libelle_voie("RUE D'ARSONVAL") == "Rue d'Arsonval"
+
+
+def test_estimation_projetee_affiche_l_actualisation():
+    from datetime import date
+    at = page("app/pages/estimation.py").run()
+    at.date_input[0].set_value(date(2026, 11, 15))
+    at.button[0].click().run()
+    assert not at.exception
+    assert any("Estimation projetée" in i.value for i in at.info)

@@ -49,6 +49,10 @@ def test_nouveau_lot_nouvelle_version_et_archivage(env):
     lot_valide().to_csv(tmp / "data" / "incoming_dir" / "lot.csv", index=False)
     r2 = pipeline.run(cfg, declencheur="ci")
     assert r2["statut"] in ("déployé", "non déployé") and r2["version"] == "v2"
+    # porte de déploiement : v1 (réentraînée jusqu'au 15/06/2026) comparée sur les ventes du lot, jamais vues
+    assert "postérieures à ses données" in r2["decision"]
+    metrics = json.loads((tmp / "models" / "v2" / "metrics.json").read_text())
+    assert metrics["donnees"]["modele_servi"]["periode"][1] == "2026-12-10"   # le lot est dans le modèle servi
     assert [v["version"] for v in load_registry(cfg)["versions"]] == ["v1", "v2"]
     assert not list((tmp / "data" / "incoming_dir").glob("*.csv"))
     assert len(list((tmp / "data" / "archive_dir").glob("*_lot.csv"))) == 1

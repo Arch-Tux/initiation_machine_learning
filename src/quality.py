@@ -138,6 +138,17 @@ def check_processed(df: pd.DataFrame, cfg: dict) -> dict:
         controles.append(_controle("% écart prix au m² médian test / train", abs(derive) <= 10, derive, 10,
                                    bloquant=False))
 
+    # Série IPC (projection dans le temps) : présente, et publiée au moins jusqu'au dernier mois des données
+    p = cfg.get("projection", {})
+    if p.get("methode") == "ipc":
+        f = chemin(p["ipc_file"])
+        controles.append(_controle("série IPC INSEE présente (projection)", f.exists(), affiche(f)))
+        if f.exists():
+            dernier = str(pd.read_csv(f, dtype={"mois": str})["mois"].max())
+            mois_donnees = df["date_mutation"].max().strftime("%Y-%m")
+            controles.append(_controle("IPC publié jusqu'au dernier mois des données", dernier >= mois_donnees,
+                                       dernier, mois_donnees, bloquant=False))
+
     return {
         "source": "data/processed/base.parquet",
         "nb_lignes": int(len(df)),

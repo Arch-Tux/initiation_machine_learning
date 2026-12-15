@@ -23,20 +23,21 @@ TP « Estimation immobilière » (énoncé : `Exercice_ML_Estimation_Immobiliere
 | Sujet | Décision |
 |---|---|
 | Zone | **Limoges** uniquement (commune INSEE `87085`, département 87). Remplace Paris (choix du 15/12/2026). |
-| Données | DVF géolocalisées de **janvier 2021 à juin 2026** : 2021 → 2025 depuis l'index par commune `geo-dvf/latest`, + **1er semestre 2026** extrait du fichier national de la livraison d'octobre 2026 (data.gouv.fr). Fichiers bruts versionnés dans `data/raw/`. |
+| Données | DVF géolocalisées de **janvier 2021 à juin 2026** : 2021 → 2025 depuis l'index par commune `geo-dvf/latest`, + **1er semestre 2026** extrait du fichier national de la livraison d'octobre 2026 (data.gouv.fr). Fichiers bruts versionnés dans `data/raw/`. + **IPC mensuel INSEE** (série 011814630, base 2025) versionné dans `data/reference/ipc_insee.csv`. |
 | Environnement | Travail **en local** (venv Python 3.10). Pas de Colab. Les notebooks servent uniquement à l'EDA. `scipy` est épinglé en 1.14.1 (les wheels 1.15 ne se chargent pas sur macOS 27). |
 | Code | Toute la logique est dans des scripts `src/*.py` lançables avec `python -m src.<module>` |
 | Configuration | Tous les paramètres (seuils, chemins, hyperparamètres) sont dans `config.yaml`, jamais en dur dans le code |
 | Biens | **Ventes d'appartements uniquement** (`nature_mutation == "Vente"`, `type_local == "Appartement"`) |
 | Locaux commerciaux | Les ventes qui contiennent aussi un `Local industriel. commercial ou assimilé` sont **exclues** (valeur foncière gonflée par le commerce). Choix du 15/12/2026. |
-| Prix de référence | Prix au m² médian **par section cadastrale** (`id_parcelle[:10]`), calculé sur le train uniquement, repli sur la médiane globale sous `ref_min_sales` (10) ventes. Choix du 15/12/2026. |
+| Prix de référence | Prix au m² médian **par section cadastrale** (`id_parcelle[:10]`), calculé sur le train uniquement (recalculé sur toutes les ventes pour le modèle servi réentraîné), repli sur la médiane globale sous `ref_min_sales` (10) ventes. Choix du 15/12/2026. |
 | Features | surface, pièces, **nombre de dépendances** (cave, parking : leur prix est inclus dans la vente), lat/lon, année, mois, code postal, prix de référence de la section (liste dans `config.yaml`) |
 | Modèles | **Un seul type de bien** (Appartement) : une baseline LinearRegression (surface et prix de référence en log, relation log-log de l'EDA) et un RandomForest. Métriques : RMSE, MAE, R² (+ MAPE, IC bootstrap) |
-| Modèle servi | Celui qui a le meilleur RMSE moyen en **validation croisée temporelle sur le train** (`model.selection: cv`) ; le test ne sert qu'à l'évaluation finale et à la porte de déploiement |
+| Modèle servi | Celui qui a le meilleur RMSE moyen en **validation croisée temporelle sur le train** (`model.selection: cv`) ; le test ne sert qu'à l'évaluation finale et à la porte de déploiement. Une fois évalué, il est **réentraîné sur toutes les ventes** (train + test, `model.refit_all: true`) pour connaître le 1er semestre 2026 (choix du 15/12/2026). Les métriques restent celles du modèle entraîné sans le test. |
+| Projection dans le temps | Estimations possibles **jusqu'au 31/12/2026** (`projection.date_max`). Au-delà de la dernière vente vue par le modèle : année et mois figés au dernier mois connu, prix **actualisé avec l'IPC INSEE** (prolongé au rythme des 12 derniers mois après le dernier mois publié). Appliqué en CV, sur le test, dans la porte de déploiement et dans l'app (`src/features.projeter`). Choix du 15/12/2026. |
 | Cible | `valeur_fonciere`, apprise en log (`log_target: true`) |
 | Split | **Chronologique** : les 6 derniers mois (1er semestre 2026) forment le jeu de test |
 | Déclencheur Phase B | **GitHub Actions** sur un push dans `data/incoming/**` (+ lancement manuel) |
-| Règle de déploiement | Le nouveau modèle n'est déployé que si son RMSE n'est pas pire de plus de 5 % que celui du modèle en prod |
+| Règle de déploiement | Le nouveau modèle n'est déployé que si son RMSE n'est pas pire de plus de 5 % que celui du modèle en prod, comparés sur les ventes du test que le modèle en prod n'a pas vues (repli sur son RMSE de test enregistré s'il y en a moins de 100) |
 | Application | **Streamlit** (choix du 15/12/2026, remplace Flask ; l'énoncé accepte « Flask ou équivalent ») : tableau de bord de l'entraînement, estimation, pipeline et versions. L'ancienne app Flask reste sur la branche `feature/flask-app`. |
 | Langue | Code, commentaires, commits et rapport en **français** |
 
@@ -74,6 +75,7 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 | 8 | `feat-finish-project` | `.github/workflows/pipeline.yml` + démo `src/demo_phase_b.py` | ✅ terminée (s'exécute sur GitHub après fusion dans `main`) |
 | ~~9~~ | ~~`feature/data-v2`~~ | ~~Lot v2~~ : **supprimée** (sujet modifié, pas de lot v2) | ❌ |
 | 10 | `feat-finish-project` | Rapport final [`docs/RAPPORT.md`](docs/RAPPORT.md) + captures `reports/figures/app_*.png` | ✅ terminée (à relire par le groupe) |
+| 11 | `feature/projection-2026` | Modèle servi réentraîné avec le 1er semestre 2026 (`models/v2`), estimations jusqu'au 31/12/2026 actualisées par l'IPC INSEE, porte de déploiement sur les ventes jamais vues, rapport § 5.6 | ✅ terminée (à relire et fusionner) |
 
 
 ## Détail des parties restantes
@@ -99,7 +101,8 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
   et **sort avec une erreur** si le schéma n'est pas bon (c'est la porte de qualité du CI).
 - Sortie : `data/processed/base.parquet` (**versionné**, pour que le CI puisse réentraîner sans
   re-télécharger).
-- L'actualisation INSEE est optionnelle et repoussée (à mentionner dans le rapport).
+- L'actualisation INSEE est optionnelle et repoussée (à mentionner dans le rapport). → Remplacée en partie 11 par
+  la projection par l'IPC au-delà de la dernière vente connue.
 
 ### 5. Modélisation (`src/train.py`, `src/evaluate.py`, `src/package.py`)
 - LinearRegression (baseline) et RandomForest (paramètres dans `config.yaml`), sur les appartements.
@@ -138,6 +141,7 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m src.download              # données brutes Limoges → data/raw/ (déjà dans le dépôt : inutile après un git pull)
+python -m src.download --ipc        # met à jour l'IPC INSEE (data/reference/ipc_insee.csv), puis pipeline --force
 python -m src.preprocess --version v1   # nettoyage + split + features → data/processed/base.parquet, reports/preprocess_v1.json
 python -m src.quality --version v1      # porte de qualité → reports/quality_v1.json (code de sortie 1 si KO)
 python -m src.train                     # LinearRegression + RandomForest, CV temporelle → models/staging/
@@ -148,7 +152,7 @@ python -m src.demo_phase_b              # démo Phase B dans un dossier temporai
 python -m pytest -q                     # tests
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb   # ré-exécuter l'EDA (régénère reports/figures/)
 streamlit run streamlit_app.py      # lancer l'app (http://localhost:8501)
-python -m src.predict --surface 60 --pieces 3 --voie "BD GAMBETTA"   # estimation en ligne de commande
+python -m src.predict --surface 60 --pieces 3 --voie "BD GAMBETTA" --date 2026-11-15   # estimation en ligne de commande (jusqu'au 31/12/2026)
 ```
 (compléter cette liste au fur et à mesure : preprocess, pipeline, app, tests…)
 

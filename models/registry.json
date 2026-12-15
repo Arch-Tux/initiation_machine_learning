@@ -1,5 +1,5 @@
 {
-  "current": "v1",
+  "current": "v2",
   "versions": [
     {
       "version": "v1",
@@ -20,6 +20,34 @@
       ],
       "deploye": true,
       "decision": "Premier modèle : déployé d'office."
+    },
+    {
+      "version": "v2",
+      "date": "2026-12-15T14:52:58",
+      "declencheur": "manuel",
+      "modele_servi": "random_forest",
+      "metriques_test": {
+        "rmse": 29465.520903640132,
+        "mae": 18286.408236743853,
+        "r2": 0.6756238430528968,
+        "mape": 21.01520266576842
+      },
+      "nb_train": 6761,
+      "nb_test": 606,
+      "periode": [
+        "2021-01-04",
+        "2026-06-30"
+      ],
+      "modele_servi_entraine_sur": {
+        "refit": true,
+        "nb_lignes": 7367,
+        "periode": [
+          "2021-01-04",
+          "2026-06-30"
+        ]
+      },
+      "deploye": true,
+      "decision": "RMSE 29 466 € ≤ 30 939 € (RMSE de v1 sur les 606 ventes du test postérieures à ses données + 5%) : déployé."
     }
   ]
 }
