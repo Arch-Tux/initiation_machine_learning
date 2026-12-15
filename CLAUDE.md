@@ -37,6 +37,7 @@ TP « Estimation immobilière » (énoncé : `Exercice_ML_Estimation_Immobiliere
 | Split | **Chronologique** : les 6 derniers mois (1er semestre 2026) forment le jeu de test |
 | Déclencheur Phase B | **GitHub Actions** sur un push dans `data/incoming/**` (+ lancement manuel) |
 | Règle de déploiement | Le nouveau modèle n'est déployé que si son RMSE n'est pas pire de plus de 5 % que celui du modèle en prod |
+| Application | **Streamlit** (choix du 15/12/2026, remplace Flask ; l'énoncé accepte « Flask ou équivalent ») : tableau de bord de l'entraînement, estimation, pipeline et versions. L'ancienne app Flask reste sur la branche `feature/flask-app`. |
 | Langue | Code, commentaires, commits et rapport en **français** |
 
 ## Règles Git (importantes)
@@ -68,7 +69,7 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 | 3 | `feature/eda` | `notebooks/01_eda.ipynb`, figures `reports/figures/eda_*.png` | ✅ fusionnée |
 | 4 | `feature/preprocessing` | `src/quality.py`, `src/preprocess.py`, `src/features.py`, `data/processed/base.parquet` | ✅ terminée |
 | 5 | `feat-finish-project` | `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/` | ✅ terminée |
-| 6 | `feature/flask-app` | App Flask (`app/`, `run.py`) + tests (`tests/`) | 🟡 en cours (interface faite, modèle à brancher, UI à adapter à Limoges) |
+| 6 | `feat-finish-project` | App **Streamlit** (`streamlit_app.py`, `app/`, `src/predict.py`) + tests (`tests/`) — remplace l'app Flask | ✅ terminée |
 | 7 | `feat-finish-project` | `src/pipeline.py` (orchestrateur) | ✅ terminée |
 | 8 | `feature/ci-workflow` | `.github/workflows/pipeline.yml` | ⏳ à confirmer |
 | ~~9~~ | ~~`feature/data-v2`~~ | ~~Lot v2~~ : **supprimée** (sujet modifié, pas de lot v2) | ❌ |
@@ -107,10 +108,14 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 - `models/registry.json` contient la liste des versions et `"current"` (la version servie par l'app).
 - Limoges a beaucoup moins de ventes que Paris : documenter la taille du jeu et son effet sur les métriques.
 
-### 6. App Flask (`app/`)
-- Formulaire (surface, pièces, code postal / localisation) → prix estimé, plus une API JSON `POST /predict`.
-- L'app charge la version `current` de `models/registry.json` et affiche la version et les métriques.
-- Lancement : `python run.py` (depuis la racine du projet).
+### 6. App Streamlit (`streamlit_app.py`, `app/`)
+- Page « Entraînement du modèle » : récapitulatif, indicateurs de test vs baseline, validation croisée, prédit vs réel,
+  erreurs par segment et carte, importance des variables, nettoyage et contrôles qualité, paramètres.
+- Page « Estimer un appartement » : formulaire (surface, pièces, dépendances, rue ou GPS, date) → prix, fourchette,
+  second avis de la baseline, courbe prix / surface, ventes comparables.
+- Page « Pipeline et versions » : registre, dépôt d'un lot, bouton « Relancer le pipeline », historique des runs.
+- L'app charge la version `current` de `models/registry.json` (`src/predict.py`) ; elle suit les nouvelles versions sans redémarrage.
+- Lancement : `streamlit run streamlit_app.py` (depuis la racine du projet).
 
 ### 7–8. Pipeline automatisé (à confirmer)
 - `python -m src.pipeline` enchaîne ingestion → qualité → prétraitement → entraînement → évaluation
@@ -139,7 +144,8 @@ python -m src.package                   # models/staging → models/v<N>/ + mode
 python -m src.pipeline                  # pipeline complet si un lot est dans data/incoming/ (--force : réentraîner quand même)
 python -m pytest -q                     # tests
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb   # ré-exécuter l'EDA (régénère reports/figures/)
-python run.py                       # lancer l'app Flask (http://127.0.0.1:5000)
+streamlit run streamlit_app.py      # lancer l'app (http://localhost:8501)
+python -m src.predict --surface 60 --pieces 3 --voie "BD GAMBETTA"   # estimation en ligne de commande
 ```
 (compléter cette liste au fur et à mesure : preprocess, pipeline, app, tests…)
 

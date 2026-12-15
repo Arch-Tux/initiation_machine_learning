@@ -11,7 +11,7 @@
 | 1 | Setup (structure, `config.yaml`, `requirements.txt`) | ✅ fait |
 | 2 → 2e | Données : Limoges (commune 87085), appartements, janvier 2021 → juin 2026, fichiers versionnés dans `data/raw/` | ✅ fait |
 | 3 | EDA (`notebooks/01_eda.ipynb` + figures `reports/figures/eda_*.png`) | ✅ fait |
-| 6 | App Flask : l'interface existe, mais `/predict` renvoie 110 000 € en dur et l'UI vise encore la Seine-et-Marne | 🟡 commencée |
+| 6 | App **Streamlit** (remplace Flask) : tableau de bord d'entraînement, estimation, pipeline | ✅ fait |
 | 4 | Prétraitement + qualité : 7 367 ventes (6 761 train, 606 test) | ✅ fait |
 | 5 | Modélisation : `models/v1/` (Random Forest servi, RMSE test ≈ 30 000 €, MAPE ≈ 21 %) | ✅ fait |
 
@@ -115,29 +115,14 @@ l'écart n'est **pas significatif** (IC 95 % bootstrap de l'écart de RMSE : [�
 parce qu'elle est en log-log (sans ça, son RMSE dépasse 40 000 €). L'erreur vient surtout des appartements chers
 (quintile > 114 000 €) : peu d'exemples, et DVF ne dit rien de l'état, de l'étage ou du DPE.
 
-### Partie 6 — App Flask (à terminer, branche `feature/flask-app`)
+### Partie 6 — App (**Streamlit**, remplace Flask le 15/12/2026)
 
-Lancement actuel : `python run.py` (fichiers `run.py`, `app/__init__.py`, `app/routes.py`, `app/services.py`,
-`app/templates/index.html`, `app/static/js/script.js`).
-
-**6a. Adapter l'interface (peut commencer tout de suite)**
-- [ ] `index.html` : remplacer « Seine-et-Marne » par Limoges, placeholder `77100` → `87000`.
-- [ ] `script.js` : remplacer `DEPARTEMENT = "77"` par la liste des codes de Limoges (`87000`, `87100`, `87280`).
-- [ ] Retirer le choix Maison / Appartement et le champ « Surface du terrain » (projet limité aux appartements),
-      ainsi que la fonction `majChampsSelonType` qui les gère.
-- [ ] README : la structure cite `base.html` et `result.html`, qui n'existent pas → corriger.
-
-**6b. Brancher le modèle (après la partie 5)**
-- [ ] `app/services.py` : charger la version `current` de `models/registry.json` et ses objets de prétraitement,
-      construire les features à partir du formulaire, prédire, revenir en euros.
-- [ ] `app/routes.py` : lire le JSON avec `request.get_json()`, appeler le service, renvoyer
-      `prix_estime` (+ `model_version`, et éventuellement `fourchette_basse` / `fourchette_haute`,
-      déjà gérés par `script.js`) ; renvoyer une erreur 400 avec un message si l'entrée est invalide.
-- [ ] Passer `model_version` (et les métriques) au template de la page d'accueil.
-- [ ] Tests `pytest` dans `tests/` : `GET /` répond 200, `POST /predict` valide renvoie un prix positif,
-      `POST /predict` invalide renvoie 400.
-
-Terminé quand : l'app donne une estimation réaliste pour un appartement de Limoges et `pytest` passe.
+- [x] `streamlit_app.py` + `app/pages/` : tableau de bord de l'entraînement (récapitulatif, indicateurs, validation
+      croisée, erreurs, importances, qualité), estimation, pipeline et versions.
+- [x] `src/predict.py` : charge la version `current` de `models/registry.json` et ses objets de prétraitement.
+- [x] Tests `pytest` (`tests/test_app.py`, avec `streamlit.testing`) : chaque page s'exécute sans erreur,
+      le formulaire d'estimation renvoie un prix.
+- [x] L'ancienne app Flask (`run.py`, `app/routes.py`…) est retirée ; elle reste consultable sur la branche `feature/flask-app`.
 
 ### Parties 7–8 — Pipeline + CI (à confirmer)
 
