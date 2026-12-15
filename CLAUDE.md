@@ -76,6 +76,7 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 | ~~9~~ | ~~`feature/data-v2`~~ | ~~Lot v2~~ : **supprimée** (sujet modifié, pas de lot v2) | ❌ |
 | 10 | `feat-finish-project` | Rapport final [`docs/RAPPORT.md`](docs/RAPPORT.md) + captures `reports/figures/app_*.png` | ✅ terminée (à relire par le groupe) |
 | 11 | `feature/projection-2026` | Modèle servi réentraîné avec le 1er semestre 2026 (`models/v2`), estimations jusqu'au 31/12/2026 actualisées par l'IPC INSEE, porte de déploiement sur les ventes jamais vues, rapport § 5.6 | ✅ fusionnée (PR #8) |
+| 12 | `feature/presentation` | Présentation [`docs/presentation_bilan_v2.pptx`](docs/presentation_bilan_v2.pptx) : bilan v2, comparatif de 13 modèles (Lasso, Ridge, gradient boosting…), diagnostic de l'erreur médiane et pistes pour la prochaine itération | ✅ terminée (à relire par le groupe) |
 
 
 ## Détail des parties restantes
