@@ -11,9 +11,10 @@
 | 1 | Setup (structure, `config.yaml`, `requirements.txt`) | ✅ fait |
 | 2 → 2e | Données : Limoges (commune 87085), appartements, janvier 2021 → juin 2026, fichiers versionnés dans `data/raw/` | ✅ fait |
 | 3 | EDA (`notebooks/01_eda.ipynb` + figures `reports/figures/eda_*.png`) | ✅ fait |
-| 6 | App **Streamlit** (remplace Flask) : tableau de bord d'entraînement, estimation, pipeline | ✅ fait |
 | 4 | Prétraitement + qualité : 7 367 ventes (6 761 train, 606 test) | ✅ fait |
 | 5 | Modélisation : `models/v1/` (Random Forest servi, RMSE test ≈ 30 000 €, MAPE ≈ 21 %) | ✅ fait |
+| 6 | App **Streamlit** (remplace Flask) : tableau de bord d'entraînement, estimation, pipeline | ✅ fait |
+| 7–8 | Pipeline automatique (`src/pipeline.py`) + CI GitHub Actions (`.github/workflows/pipeline.yml`) | ✅ fait |
 
 Chiffres clés de l'EDA (utiles pour la suite) :
 - ≈ **7 470 ventes d'appartements** après nettoyage, dont ≈ **630** dans les 6 derniers mois (jeu de test ≈ 1er semestre 2026) ;
@@ -124,14 +125,18 @@ parce qu'elle est en log-log (sans ça, son RMSE dépasse 40 000 €). L'erreur 
       le formulaire d'estimation renvoie un prix.
 - [x] L'ancienne app Flask (`run.py`, `app/routes.py`…) est retirée ; elle reste consultable sur la branche `feature/flask-app`.
 
-### Parties 7–8 — Pipeline + CI (à confirmer)
+### Parties 7–8 — Pipeline + CI (gardées, sans lot v2)
 
-Si on les garde (sans lot v2) :
 - [x] `src/pipeline.py` : enchaîne qualité → prétraitement → entraînement → évaluation → packaging
       (+ archivage des lots, historique `reports/pipeline_runs.json`, log `reports/pipeline_last.log`).
-- [ ] `.github/workflows/pipeline.yml` : installe Python et les dépendances, lance le pipeline,
+- [x] `.github/workflows/pipeline.yml` : installe Python et les dépendances, lance le pipeline,
       applique la porte de qualité et la porte de déploiement (RMSE pas pire de plus de 5 % que le modèle en prod),
-      publie les rapports comme artefacts.
+      commite la nouvelle version (bot), publie les rapports comme artefacts.
+- [x] `src/demo_phase_b.py` : démonstration de la Phase B avec de vraies données (v1 sans 2026, puis le
+      1er semestre 2026 arrive comme un nouveau lot → v2 servie).
+- [ ] Après fusion dans `main` : tester le workflow sur GitHub (déposer un lot dans `data/incoming/` ou
+      « Run workflow » dans l'onglet *Actions*) et vérifier que le dépôt autorise l'écriture des workflows
+      (*Settings → Actions → General → Workflow permissions → Read and write*).
 
 ### Partie 10 — Rapport (`feature/report`)
 

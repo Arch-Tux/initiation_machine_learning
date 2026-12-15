@@ -71,7 +71,7 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 | 5 | `feat-finish-project` | `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/` | ✅ terminée |
 | 6 | `feat-finish-project` | App **Streamlit** (`streamlit_app.py`, `app/`, `src/predict.py`) + tests (`tests/`) — remplace l'app Flask | ✅ terminée |
 | 7 | `feat-finish-project` | `src/pipeline.py` (orchestrateur) | ✅ terminée |
-| 8 | `feature/ci-workflow` | `.github/workflows/pipeline.yml` | ⏳ à confirmer |
+| 8 | `feat-finish-project` | `.github/workflows/pipeline.yml` + démo `src/demo_phase_b.py` | ✅ terminée (s'exécute sur GitHub après fusion dans `main`) |
 | ~~9~~ | ~~`feature/data-v2`~~ | ~~Lot v2~~ : **supprimée** (sujet modifié, pas de lot v2) | ❌ |
 | 10 | `feature/report` | Rapport final + captures | ⏳ |
 
@@ -117,10 +117,11 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 - L'app charge la version `current` de `models/registry.json` (`src/predict.py`) ; elle suit les nouvelles versions sans redémarrage.
 - Lancement : `streamlit run streamlit_app.py` (depuis la racine du projet).
 
-### 7–8. Pipeline automatisé (à confirmer)
+### 7–8. Pipeline automatisé
 - `python -m src.pipeline` enchaîne ingestion → qualité → prétraitement → entraînement → évaluation
-  → packaging.
-- Workflow GitHub Actions :
+  → packaging → archivage du lot. Historique dans `reports/pipeline_runs.json`.
+- Workflow GitHub Actions (`.github/workflows/pipeline.yml`), déclenché par un push sur `main` dans
+  `data/incoming/**` ou à la main (« Run workflow », option « réentraîner même sans nouveau lot ») :
   1. récupérer le dépôt, installer Python et les dépendances ;
   2. lancer le pipeline ;
   3. appliquer la porte de qualité et la porte de déploiement ;
@@ -128,7 +129,8 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
   5. faire un commit automatique (bot) ;
   6. publier les rapports comme artefacts du workflow.
 - **Pas de lot v2** (sujet modifié) : les données les plus récentes (1er semestre 2026) font partie du jeu
-  de départ.
+  de départ. `python -m src.demo_phase_b` rejoue la Phase B avec de vraies données dans un dossier à part :
+  v1 sans 2026, puis le fichier 2026 arrive comme un nouveau lot → v2 servie automatiquement.
 
 ## Commandes utiles
 
@@ -142,6 +144,7 @@ python -m src.train                     # LinearRegression + RandomForest, CV te
 python -m src.evaluate                  # métriques de test, importances, porte de déploiement → models/staging/metrics.json
 python -m src.package                   # models/staging → models/v<N>/ + models/registry.json
 python -m src.pipeline                  # pipeline complet si un lot est dans data/incoming/ (--force : réentraîner quand même)
+python -m src.demo_phase_b              # démo Phase B dans un dossier temporaire (le dépôt n'est pas modifié)
 python -m pytest -q                     # tests
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb   # ré-exécuter l'EDA (régénère reports/figures/)
 streamlit run streamlit_app.py      # lancer l'app (http://localhost:8501)
