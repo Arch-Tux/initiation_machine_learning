@@ -23,7 +23,7 @@ from pathlib import Path
 import pandas as pd
 from pandas.api import types as ptypes
 
-from src.config import chemin, load_config
+from src.config import affiche, chemin, load_config
 from src.preprocess import fichiers_bruts, lire_csv
 
 log = logging.getLogger(__name__)
@@ -202,7 +202,7 @@ def main() -> None:
         contenu["traite"] = traite
     contenu["statut"] = statut_global(*[r for v in contenu.values() for r in v["rapports"]])
     out = ecrire_rapport(cfg, args.version, contenu)
-    log.info("Statut : %s → %s", contenu["statut"].upper(), out.relative_to(chemin(".")))
+    log.info("Statut : %s → %s", contenu["statut"].upper(), affiche(out))
     if contenu["statut"] == "erreur":
         sys.exit(1)
 

@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.config import chemin, load_config
+from src.config import affiche, chemin, load_config
 from src.features import add_model_features, fit_reference_tables, section_cadastrale
 
 log = logging.getLogger(__name__)
@@ -188,7 +188,7 @@ def run(cfg: dict, version: str | None = None, extra_files: list[Path] | None = 
     out = chemin(cfg["data"]["processed_dir"]) / "base.parquet"
     out.parent.mkdir(parents=True, exist_ok=True)
     base.to_parquet(out, index=False)
-    log.info("Écrit %s (%d lignes : %d train, %d test)", out.relative_to(chemin(".")),
+    log.info("Écrit %s (%d lignes : %d train, %d test)", affiche(out),
              resume["nb_lignes"], resume["nb_train"], resume["nb_test"])
 
     # Résumé du dernier prétraitement (versionné avec base.parquet, repris dans models/v<N>/metrics.json)

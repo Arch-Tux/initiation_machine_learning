@@ -49,8 +49,8 @@ décisions ──► 4. prétraitement ──► 5. modèles ──► 6b. app b
   Limoges n'a que 3 codes postaux (dont 87280 presque vide). La section cadastrale (`id_parcelle[:10]`)
   donne des médianes de **860 à 2 280 €/m²** (sections avec au moins 30 ventes).
   **Recommandé : section cadastrale**, avec repli sur la médiane globale pour les sections trop petites.
-- [ ] **Parties 7–8 (pipeline automatique + CI GitHub Actions)** : le sujet a été modifié (pas de lot v2).
-  Les garde-t-on ? Si non, les rayer de `CLAUDE.md` et du README.
+- [x] **Parties 7–8 (pipeline automatique + CI GitHub Actions)** : le sujet a été modifié (pas de lot v2).
+  Les garde-t-on ? → **oui** (15/12/2026) : c'est l'exigence clé de l'énoncé ; tout lot déposé dans `data/incoming/` est traité.
 - [x] *(Optionnel)* **Actualiser les prix avec l'indice Notaires-INSEE** → **non**, mentionné comme limite dans le rapport (recommandé par l'énoncé, § 4.2).
   Sinon, le mentionner comme limite dans le rapport.
 
@@ -142,7 +142,8 @@ Terminé quand : l'app donne une estimation réaliste pour un appartement de Lim
 ### Parties 7–8 — Pipeline + CI (à confirmer)
 
 Si on les garde (sans lot v2) :
-- [ ] `src/pipeline.py` : enchaîne qualité → prétraitement → entraînement → évaluation → packaging.
+- [x] `src/pipeline.py` : enchaîne qualité → prétraitement → entraînement → évaluation → packaging
+      (+ archivage des lots, historique `reports/pipeline_runs.json`, log `reports/pipeline_last.log`).
 - [ ] `.github/workflows/pipeline.yml` : installe Python et les dépendances, lance le pipeline,
       applique la porte de qualité et la porte de déploiement (RMSE pas pire de plus de 5 % que le modèle en prod),
       publie les rapports comme artefacts.

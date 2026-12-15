@@ -15,6 +15,7 @@ data/raw/*
 
 # Modèles entraînés pas encore packagés (le pipeline les déplace dans models/v<N>/)
 models/staging/
+reports/.pipeline.lock
 
 # Divers
 .env

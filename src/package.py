@@ -14,7 +14,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from src.config import chemin, load_config
+from src.config import affiche, chemin, load_config
 
 log = logging.getLogger(__name__)
 
@@ -84,7 +84,7 @@ def run(cfg: dict, version: str | None = None, declencheur: str = "manuel") -> d
     trop_gros = [n for n, mo in tailles.items() if mo >= 100]
     if trop_gros:
         raise RuntimeError(f"Fichiers ≥ 100 Mo (limite GitHub) : {trop_gros}")
-    log.info("Version %s écrite dans %s (%s)", version, dest.relative_to(chemin(".")),
+    log.info("Version %s écrite dans %s (%s)", version, affiche(dest),
              ", ".join(f"{n} {mo} Mo" for n, mo in sorted(tailles.items())))
     log.info("%s → version servie : %s", decision["raison"], registry["current"])
     return entree

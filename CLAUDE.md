@@ -15,8 +15,8 @@ TP « Estimation immobilière » (énoncé : `Exercice_ML_Estimation_Immobiliere
 - **Phase B** : un nouveau lot de données déposé dans `data/incoming/` déclenche automatiquement
   (GitHub Actions) les étapes qualité → prétraitement → réentraînement → évaluation → modèle
   versionné → redéploiement, sans aucune étape manuelle.
-  ⚠️ **Sujet modifié (15/12/2026)** : il n'y a **pas de lot v2**. Le reste de la Phase B
-  (pipeline, CI, déploiement) est **à confirmer** avec le groupe avant les parties 6 à 8.
+  ⚠️ **Sujet modifié (15/12/2026)** : il n'y a **pas de lot v2** fourni. Le pipeline (partie 7) et le CI
+  (partie 8) sont faits quand même (exigence clé de l'énoncé) : tout lot déposé dans `data/incoming/` est traité.
 
 ## Décisions déjà prises (ne pas les remettre en cause sans en parler au groupe)
 
@@ -69,7 +69,7 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 | 4 | `feature/preprocessing` | `src/quality.py`, `src/preprocess.py`, `src/features.py`, `data/processed/base.parquet` | ✅ terminée |
 | 5 | `feat-finish-project` | `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/` | ✅ terminée |
 | 6 | `feature/flask-app` | App Flask (`app/`, `run.py`) + tests (`tests/`) | 🟡 en cours (interface faite, modèle à brancher, UI à adapter à Limoges) |
-| 7 | `feature/pipeline` | `src/pipeline.py` (orchestrateur) | ⏳ à confirmer |
+| 7 | `feat-finish-project` | `src/pipeline.py` (orchestrateur) | ✅ terminée |
 | 8 | `feature/ci-workflow` | `.github/workflows/pipeline.yml` | ⏳ à confirmer |
 | ~~9~~ | ~~`feature/data-v2`~~ | ~~Lot v2~~ : **supprimée** (sujet modifié, pas de lot v2) | ❌ |
 | 10 | `feature/report` | Rapport final + captures | ⏳ |
@@ -136,6 +136,7 @@ python -m src.quality --version v1      # porte de qualité → reports/quality_
 python -m src.train                     # LinearRegression + RandomForest, CV temporelle → models/staging/
 python -m src.evaluate                  # métriques de test, importances, porte de déploiement → models/staging/metrics.json
 python -m src.package                   # models/staging → models/v<N>/ + models/registry.json
+python -m src.pipeline                  # pipeline complet si un lot est dans data/incoming/ (--force : réentraîner quand même)
 python -m pytest -q                     # tests
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb   # ré-exécuter l'EDA (régénère reports/figures/)
 python run.py                       # lancer l'app Flask (http://127.0.0.1:5000)
