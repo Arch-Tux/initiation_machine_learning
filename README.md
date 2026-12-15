@@ -34,6 +34,8 @@ pip install -r requirements.txt
 ## Données
 
 ```bash
+# Les fichiers bruts de Limoges sont déjà versionnés dans data/raw/ (mêmes données pour tout le groupe).
+# Pour les re-télécharger depuis data.gouv.fr :
 python -m src.download          # DVF géolocalisées Limoges (87085), 5 dernières années → data/raw/
 python -m src.download --force  # re-télécharger
 ```
