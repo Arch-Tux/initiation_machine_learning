@@ -51,8 +51,8 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 |---|---|---|---|
 | 1 | `feature/setup` | requirements.txt, config.yaml, .gitignore, arborescence, README | ✅ fusionnée |
 | 2 | `feature/data-download` | `src/config.py`, `src/download.py` | ✅ fusionnée |
-| 2b | `feature/team-guide` | ce fichier + `.claude/settings.json` | 🔄 en cours |
-| 3 | `feature/eda` | `notebooks/01_eda.ipynb` | ⏳ à faire |
+| 2b | `feature/team-guide` | ce fichier + `.claude/settings.json` | ✅ fusionnée |
+| 3 | `feature/eda` | `notebooks/01_eda.ipynb`, figures `reports/figures/eda_*.png` | ✅ terminée |
 | 4 | `feature/preprocessing` | `src/quality.py`, `src/preprocess.py`, `data/processed/base.parquet` | ⏳ |
 | 5 | `feature/modeling` | `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/` | ⏳ |
 | 6 | `feature/app-v1` | App Flask (`app/`) + tests (`tests/`) | ⏳ |
@@ -120,6 +120,7 @@ Le workflow CI (partie 8) doit être fusionné dans `main` **avant** le push du 
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m src.download              # données brutes → data/raw/
+jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb   # ré-exécuter l'EDA (régénère reports/figures/)
 ```
 (compléter cette liste au fur et à mesure : preprocess, pipeline, app, tests…)
 
