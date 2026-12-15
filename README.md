@@ -49,20 +49,20 @@ Cette application web permet à un utilisateur de renseigner les caractéristiqu
 L'application est développée avec Flask (Python) pour la partie backend, et **HTML, CSS et JavaScript** pour l'interface utilisateur.
 
 ### Structure du dossier
-app/
-├── __init__.py
-├── routes.py
-├── services.py
-├── templates/
-│   ├── base.html
-│   ├── index.html
-│   └── result.html
-└── static/
-    ├── css/
-    │   └── style.css
-    ├── js/
-    │   └── script.js
-    └── images/
+app/  
+├── __init__.py  
+├── routes.py  
+├── services.py  
+├── templates/  
+│   ├── base.html  
+│   ├── index.html  
+│   └── result.html  
+└── static/  
+    ├── css/  
+    │   └── style.css  
+    ├── js/  
+    │   └── script.js  
+    └── images/  
 
 ### Lancer l'application
 ```shell
