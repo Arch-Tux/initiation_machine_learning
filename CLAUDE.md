@@ -75,7 +75,7 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 | 8 | `feat-finish-project` | `.github/workflows/pipeline.yml` + démo `src/demo_phase_b.py` | ✅ terminée (s'exécute sur GitHub après fusion dans `main`) |
 | ~~9~~ | ~~`feature/data-v2`~~ | ~~Lot v2~~ : **supprimée** (sujet modifié, pas de lot v2) | ❌ |
 | 10 | `feat-finish-project` | Rapport final [`docs/RAPPORT.md`](docs/RAPPORT.md) + captures `reports/figures/app_*.png` | ✅ terminée (à relire par le groupe) |
-| 11 | `feature/projection-2026` | Modèle servi réentraîné avec le 1er semestre 2026 (`models/v2`), estimations jusqu'au 31/12/2026 actualisées par l'IPC INSEE, porte de déploiement sur les ventes jamais vues, rapport § 5.6 | ✅ terminée (à relire et fusionner) |
+| 11 | `feature/projection-2026` | Modèle servi réentraîné avec le 1er semestre 2026 (`models/v2`), estimations jusqu'au 31/12/2026 actualisées par l'IPC INSEE, porte de déploiement sur les ventes jamais vues, rapport § 5.6 | ✅ fusionnée (PR #8) |
 
 
 ## Détail des parties restantes
