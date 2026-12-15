@@ -141,7 +141,8 @@ def preprocess(df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, dict, dict]:
 
     d = d[d["valeur_fonciere"].ge(c["min_price"])
           & d["surface_reelle_bati"].between(c["min_surface"], c["max_surface"])]
-    j.note(f"5. Prix ≥ {c['min_price']} €, surface entre {c['min_surface']} et {c['max_surface']} m²", d)
+    prix_min = f"{c['min_price']:,}".replace(",", "\u202f")   # 10 000 (espace fine insécable)
+    j.note(f"5. Prix ≥ {prix_min} €, surface entre {c['min_surface']} et {c['max_surface']} m²", d)
 
     d = d.dropna(subset=["latitude", "longitude", "code_postal", "id_parcelle", "nombre_pieces_principales"])
     j.note("6. Coordonnées, code postal, parcelle et pièces renseignés", d)

@@ -144,8 +144,10 @@ def importances(df: pd.DataFrame, titre_x: str, pourcentage: bool = False) -> al
     chart = alt.Chart(df).mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4).encode(
         y=alt.Y("variable:N", sort=ordre, title=None, scale=alt.Scale(paddingInner=0.25)),
         yOffset=alt.YOffset("modele:N", scale=alt.Scale(paddingInner=0.06)),
-        x=alt.X("valeur:Q", title=titre_x,
-                axis=alt.Axis(labelExpr="format(datum.value * 100, '.0f') + ' %'") if pourcentage else alt.Axis()),
+        # Une importance par permutation légèrement négative veut dire « aucun apport » : l'axe part de 0.
+        x=alt.X("valeur:Q", title=titre_x, scale=alt.Scale(domainMin=0, clamp=True, nice=True),
+                axis=alt.Axis(labelExpr="format(datum.value * 100, '.0f') + ' %'") if pourcentage
+                else alt.Axis(labelExpr="replace(format(datum.value, '.2f'), '.', ',')")),
         color=alt.Color("modele:N", scale=echelle_modeles(), legend=legende),
         tooltip=[alt.Tooltip("variable:N", title="Variable"), alt.Tooltip("modele:N", title="Modèle"),
                  alt.Tooltip("valeur_txt:N", title="Importance")])
@@ -174,9 +176,11 @@ def evolution_versions(df: pd.DataFrame) -> alt.Chart:
                 axis=alt.Axis(labelExpr=LABEL_EUROS, tickCount=5)),
     )
     ligne = base.mark_line(color=BLEU, strokeWidth=2)
-    points = base.mark_point(filled=True, size=90, opacity=1, color=BLEU, stroke="white", strokeWidth=2).encode(
-        shape=alt.Shape("statut:N", title=None, scale=alt.Scale(domain=["servie", "déployée", "non déployée"],
-                                                                range=["diamond", "circle", "cross"])),
+    statuts = ["servie", "déployée", "non déployée"]
+    points = base.mark_point(filled=True, opacity=1, color=BLEU, stroke="white", strokeWidth=1.5).encode(
+        shape=alt.Shape("statut:N", title=None, scale=alt.Scale(domain=statuts, range=["diamond", "circle", "cross"])),
+        # le losange paraît plus petit qu'un rond de même aire : on le grossit (légende fusionnée avec la forme)
+        size=alt.Size("statut:N", title=None, scale=alt.Scale(domain=statuts, range=[420, 150, 200])),
         tooltip=[alt.Tooltip("version:N", title="Version"), alt.Tooltip("date_txt:N", title="Date"),
                  alt.Tooltip("rmse_txt:N", title="RMSE"), alt.Tooltip("statut:N", title="Statut"),
                  alt.Tooltip("decision:N", title="Décision")])
@@ -209,7 +213,7 @@ def courbe_surface(df: pd.DataFrame, surface: float) -> alt.Chart:
 def durees_etapes(df: pd.DataFrame) -> alt.Chart:
     chart = alt.Chart(df).mark_bar(color=BLEU, cornerRadiusTopRight=4, cornerRadiusBottomRight=4).encode(
         y=alt.Y("etape:N", sort=None, title=None, axis=alt.Axis(labelLimit=360)),
-        x=alt.X("duree_s:Q", title="Durée (s)"),
+        x=alt.X("duree_s:Q", title="Durée (s)", axis=alt.Axis(labelExpr="replace(format(datum.value, '~g'), '.', ',')")),
         tooltip=[alt.Tooltip("etape:N", title="Étape"), alt.Tooltip("duree_txt:N", title="Durée"),
                  alt.Tooltip("statut:N", title="Statut")])
     return style(chart, 30 * len(df) + 40)
