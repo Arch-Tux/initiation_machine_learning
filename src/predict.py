@@ -1,7 +1,11 @@
 """Estimation du prix d'un appartement avec la version servie du modèle (models/registry.json → "current").
 
+Pour une date de vente postérieure à la dernière vente vue par le modèle, l'estimation est projetée :
+prix au niveau du dernier mois connu, actualisé avec l'inflation (IPC INSEE, voir src/features.projeter).
+Les dates sont acceptées jusqu'à `projection.date_max` de config.yaml (fin 2026).
+
 Utilisé par l'app Streamlit ; utilisable aussi en ligne de commande :
-    python -m src.predict --surface 60 --pieces 3 --voie "AV DU GENERAL LECLERC"
+    python -m src.predict --surface 60 --pieces 3 --voie "AV DU GENERAL LECLERC" [--date 2026-11-15]
 """
 from __future__ import annotations
 
@@ -16,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from src.config import load_config
-from src.features import prix_m2_reference, section_la_plus_proche
+from src.features import parametres_projection, prix_m2_reference, projeter, section_la_plus_proche
 from src.package import load_registry, version_dir
 
 # Abréviations des types de voie DVF → libellé lisible (pour la liste déroulante de l'app)
@@ -66,6 +70,11 @@ class Estimation:
     version: str
     modele: str
     autres_modeles: dict = field(default_factory=dict)   # nom du modèle → prix estimé (second avis)
+    # Projection dans le temps : vente postérieure à la dernière vente vue par le modèle (date_donnees)
+    projete: bool = False
+    date_donnees: date | None = None
+    coef_inflation: float = 1.0          # IPC du mois de la vente / IPC du dernier mois connu
+    ipc_extrapole: bool = False          # IPC du mois de la vente pas encore publié (prolongé)
 
 
 class Estimateur:
@@ -87,6 +96,10 @@ class Estimateur:
         self.tables = prep["tables"]
         self.features = prep["features"]["numeriques"] + prep["features"]["categorielles"]
         self.log_target = prep["log_target"]
+        # Projection : paramètres sauvegardés avec le modèle (ceux de config.yaml pour une version plus ancienne)
+        self.projection = prep.get("projection") or parametres_projection(self.cfg)
+        self.date_max_donnees = date.fromisoformat(self.tables["date_max_train"])
+        self.date_max_estimation = date.fromisoformat(str(self.cfg["projection"]["date_max"]))
         voies = self.tables["voies"].copy()
         voies["libelle"] = voies["adresse_nom_voie"].map(libelle_voie) + " (" + voies["code_postal"] + ")"
         self.voies = voies.sort_values("libelle").reset_index(drop=True)
@@ -111,9 +124,11 @@ class Estimateur:
             "annee": jour.year, "mois": jour.month, "prix_m2_ref_section": ref, "code_postal": lieu["code_postal"],
         } for s in surfaces])[self.features]
 
-    def _predire(self, nom: str, X: pd.DataFrame) -> np.ndarray:
+    def _predire(self, nom: str, X: pd.DataFrame, jour: date) -> np.ndarray:
+        """Prix en euros, projeté si `jour` est postérieur à la dernière vente vue par le modèle."""
+        X, coef = projeter(X, [pd.Timestamp(jour)] * len(X), self.date_max_donnees, self.projection)
         brut = self.modeles[nom].predict(X)
-        return np.exp(brut) if self.log_target else brut
+        return (np.exp(brut) if self.log_target else brut) * coef
 
     def estimer(self, surface: float, pieces: int, dependances: int = 0, voie: str | None = None,
                 latitude: float | None = None, longitude: float | None = None,
@@ -129,11 +144,16 @@ class Estimateur:
             lieu = self.localiser_point(latitude, longitude)
         else:
             raise ValueError("Indiquer une voie ou des coordonnées.")
-        jour = date_vente or date.today()
+        jour = date_vente or min(date.today(), self.date_max_estimation)
+        if jour > self.date_max_estimation:
+            raise ValueError(f"Pas d'estimation après le {self.date_max_estimation:%d/%m/%Y} : au-delà, il faudrait "
+                             "prévoir le marché (taux, conjoncture), ce que les données DVF ne permettent pas.")
 
         X = self._features([surface], pieces, dependances, lieu, jour)
-        prix = float(self._predire(self.nom_modele, X)[0])
-        autres = {nom: float(self._predire(nom, X)[0]) for nom in self.modeles if nom != self.nom_modele}
+        prix = float(self._predire(self.nom_modele, X, jour)[0])
+        autres = {nom: float(self._predire(nom, X, jour)[0]) for nom in self.modeles if nom != self.nom_modele}
+        _, coef = projeter(X, [pd.Timestamp(jour)], self.date_max_donnees, self.projection)
+        dernier_ipc = self.projection.get("ipc_dernier_mois")
         inter = self.metrics["intervalle"]
         return Estimation(
             surface=float(surface), pieces=int(pieces), dependances=int(dependances), date_vente=jour,
@@ -141,6 +161,8 @@ class Estimateur:
             prix_m2=prix / surface, prix_m2_ref_section=float(X["prix_m2_ref_section"].iat[0]),
             section=lieu["section"], code_postal=lieu["code_postal"], latitude=lieu["latitude"],
             longitude=lieu["longitude"], version=self.version, modele=self.nom_modele, autres_modeles=autres,
+            projete=jour > self.date_max_donnees, date_donnees=self.date_max_donnees, coef_inflation=float(coef[0]),
+            ipc_extrapole=bool(jour > self.date_max_donnees and dernier_ipc and f"{jour:%Y-%m}" > dernier_ipc),
         )
 
     def courbe_surface(self, e: Estimation, facteurs=np.linspace(0.6, 1.4, 33)) -> pd.DataFrame:
@@ -149,7 +171,8 @@ class Estimateur:
         surfaces = np.clip(np.round(e.surface * facteurs), c["min_surface"], c["max_surface"])
         lieu = {"latitude": e.latitude, "longitude": e.longitude, "section": e.section, "code_postal": e.code_postal}
         X = self._features(surfaces, e.pieces, e.dependances, lieu, e.date_vente)
-        return pd.concat([pd.DataFrame({"surface": surfaces, "modele": nom, "prix": self._predire(nom, X)})
+        return pd.concat([pd.DataFrame({"surface": surfaces, "modele": nom,
+                                        "prix": self._predire(nom, X, e.date_vente)})
                           for nom in self.modeles], ignore_index=True)
 
 
@@ -161,10 +184,16 @@ def main() -> None:
     parser.add_argument("--voie", help="nom de voie DVF, ex. 'AV DU GENERAL LECLERC'")
     parser.add_argument("--lat", type=float)
     parser.add_argument("--lon", type=float)
+    parser.add_argument("--date", type=date.fromisoformat, help="date de la vente AAAA-MM-JJ (défaut : aujourd'hui)")
     a = parser.parse_args()
-    e = Estimateur().estimer(a.surface, a.pieces, a.dependances, a.voie, a.lat, a.lon)
+    e = Estimateur().estimer(a.surface, a.pieces, a.dependances, a.voie, a.lat, a.lon, a.date)
     print(f"{e.prix:,.0f} € (fourchette {e.prix_bas:,.0f} – {e.prix_haut:,.0f} €), {e.prix_m2:,.0f} €/m², "
           f"section {e.section[-2:]}, modèle {e.modele} {e.version}".replace(",", " "))
+    if e.projete:
+        inflation = f"{100 * (e.coef_inflation - 1):+.2f} %".replace(".", ",")
+        prolonge = ", IPC du mois pas encore publié, prolongé" if e.ipc_extrapole else ""
+        print(f"Vente du {e.date_vente:%d/%m/%Y}, après la dernière vente connue du modèle "
+              f"({e.date_donnees:%d/%m/%Y}) : prix actualisé avec l'inflation ({inflation}{prolonge}).")
 
 
 if __name__ == "__main__":

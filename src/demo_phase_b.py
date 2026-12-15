@@ -2,10 +2,11 @@
 
 Scénario « nouvelles données → nouvelle version servie » avec de vraies données :
 1. copie du projet dans un dossier de démo, SANS le fichier brut le plus récent (1er semestre 2026) ;
-2. premier run du pipeline → v1, entraînée sur 2021-01 → 2025-06 et testée sur le 2e semestre 2025 ;
+2. premier run du pipeline → v1, évaluée en s'entraînant sur 2021-01 → 2025-06 et en testant sur le
+   2e semestre 2025, puis réentraînée sur toutes ses ventes (jusqu'au 31/12/2025) pour être servie ;
 3. le fichier 2026 est déposé dans data/incoming/ comme un nouveau lot ;
-4. second run du pipeline, sans intervention → qualité, réentraînement, comparaison avec v1 sur le même test,
-   v2 servie si la porte de déploiement est franchie, lot archivé.
+4. second run du pipeline, sans intervention → qualité, réentraînement, comparaison avec v1 sur les ventes
+   de 2026 (que v1 n'a jamais vues), v2 servie si la porte de déploiement est franchie, lot archivé.
 
 Lancement : python -m src.demo_phase_b [--dossier /tmp/demo_phase_b]
 Puis, pour voir le résultat dans l'app : streamlit run <dossier>/streamlit_app.py
@@ -22,7 +23,7 @@ from pathlib import Path
 
 from src.config import ROOT, load_config
 
-A_COPIER = ["src", "app", "streamlit_app.py", ".streamlit", "config.yaml", "requirements.txt"]
+A_COPIER = ["src", "app", "streamlit_app.py", ".streamlit", "config.yaml", "requirements.txt", "data/reference"]
 
 
 def preparer(dossier: Path, cfg: dict) -> Path:

@@ -7,17 +7,22 @@ Deux sources, toutes deux écrites sous la forme data/raw/dvf_<label>_<commune>.
 2. Les fichiers nationaux listés dans `data.extra_files` de config.yaml (ex. 1er semestre 2026,
    publié seulement sur data.gouv.fr) : le fichier est téléchargé, puis filtré sur la commune.
 
-Les fichiers bruts de Limoges sont versionnés dans le dépôt : ce script ne sert qu'à les
-regénérer.
+Et l'indice des prix à la consommation (IPC) mensuel de l'INSEE (API publique BDM, sans clé), utilisé pour
+actualiser les estimations au-delà de la dernière vente connue : data/reference/ipc_insee.csv (mois, ipc).
+
+Les fichiers bruts de Limoges et l'IPC sont versionnés dans le dépôt : ce script ne sert qu'à les
+regénérer (ou à mettre l'IPC à jour, l'INSEE le publie vers le 15 de chaque mois).
 
 Usage :
     python -m src.download            # télécharge ce qui manque
     python -m src.download --force    # re-télécharge tout
+    python -m src.download --ipc      # met seulement l'IPC à jour
 """
 import argparse
 import re
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pandas as pd
@@ -66,6 +71,31 @@ def extract_commune(national_csv: Path, commune: str, dest: Path) -> int:
     return len(df)
 
 
+def lire_sdmx(xml: bytes) -> pd.DataFrame:
+    """Observations (mois, valeur) d'une réponse SDMX de l'INSEE, triées par mois."""
+    racine = ET.fromstring(xml)
+    obs = [(o.get("TIME_PERIOD"), float(o.get("OBS_VALUE")))
+           for o in racine.iter() if o.tag.rsplit("}", 1)[-1] == "Obs" and o.get("OBS_VALUE") not in (None, "NaN")]
+    if not obs:
+        raise RuntimeError("Réponse INSEE sans observation (série inconnue ou arrêtée ?)")
+    return pd.DataFrame(obs, columns=["mois", "ipc"]).sort_values("mois").reset_index(drop=True)
+
+
+def telecharger_ipc(cfg: dict) -> Path:
+    """IPC mensuel de l'INSEE → data/reference/ipc_insee.csv (colonnes : mois AAAA-MM, ipc)."""
+    p = cfg["projection"]
+    url = p["ipc_url"].format(idbank=p["ipc_idbank"])
+    print(f"  téléchargement de l'IPC INSEE (série {p['ipc_idbank']}) : {url}")
+    resp = requests.get(url, timeout=TIMEOUT)
+    resp.raise_for_status()
+    ipc = lire_sdmx(resp.content)
+    dest = ROOT / p["ipc_file"]
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    ipc.to_csv(dest, index=False)
+    print(f"  -> {dest.relative_to(ROOT)} ({len(ipc)} mois, {ipc['mois'].iat[0]} → {ipc['mois'].iat[-1]})")
+    return dest
+
+
 def main(force: bool = False) -> list[Path]:
     cfg = load_config()
     base_url = cfg["data"]["dvf_base_url"].rstrip("/")
@@ -102,14 +132,25 @@ def main(force: bool = False) -> list[Path]:
                 n = extract_commune(national, commune, dest)
             print(f"  -> {dest.name} ({n} lignes pour la commune {commune})")
         paths.append(dest)
+
+    ipc = ROOT / cfg["projection"]["ipc_file"]
+    if ipc.exists() and not force:
+        print(f"  {ipc.name} déjà présent, ignoré (--ipc pour le mettre à jour)")
+    else:
+        telecharger_ipc(cfg)
+    paths.append(ipc)
     return paths
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--force", action="store_true", help="re-télécharger les fichiers existants")
+    parser.add_argument("--ipc", action="store_true", help="mettre seulement l'IPC INSEE à jour")
     args = parser.parse_args()
     try:
-        main(force=args.force)
+        if args.ipc:
+            telecharger_ipc(load_config())
+        else:
+            main(force=args.force)
     except requests.RequestException as e:
         sys.exit(f"Erreur de téléchargement : {e}")

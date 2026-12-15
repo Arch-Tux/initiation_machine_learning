@@ -6,7 +6,7 @@ import streamlit as st
 
 from app import donnees
 from app import graphiques as g
-from app.format import date_fr, euros, nombre
+from app.format import date_fr, euros, mois_annee, nombre
 
 st.title("Estimer un appartement à Limoges")
 
@@ -17,8 +17,12 @@ if not registry["current"]:
 
 est = donnees.estimateur(registry["current"])
 noms_modeles = {"random_forest": "Random Forest", "linear_regression": "régression linéaire"}
+actualisation = ("actualisé avec l'inflation (IPC INSEE)" if est.projection.get("methode") == "ipc"
+                 else "au niveau du dernier mois connu")
 st.caption(f"Modèle servi : **{est.version}** ({noms_modeles.get(est.nom_modele, est.nom_modele)}), entraîné sur "
-           f"les ventes DVF jusqu'au {date_fr(est.tables['date_max_train'])}.")
+           f"les ventes DVF jusqu'au {date_fr(est.tables['date_max_train'])}. Estimation possible jusqu'au "
+           f"{date_fr(est.date_max_estimation.isoformat())} : au-delà de la dernière vente connue, le prix est "
+           f"{actualisation}.")
 
 mode = st.radio("Localisation", ["Rue", "Coordonnées GPS"], horizontal=True)
 with st.form("estimation"):
@@ -33,8 +37,8 @@ with st.form("estimation"):
                            disabled=mode != "Rue")
     lat = c2.number_input("Latitude", value=45.8315, format="%.5f", disabled=mode == "Rue")
     lon = c3.number_input("Longitude", value=1.2578, format="%.5f", disabled=mode == "Rue")
-    date_vente = st.date_input("Date de la vente", value=date.today(), min_value=date(2021, 1, 1),
-                               format="DD/MM/YYYY")
+    date_vente = st.date_input("Date de la vente", value=min(date.today(), est.date_max_estimation),
+                               min_value=date(2021, 1, 1), max_value=est.date_max_estimation, format="DD/MM/YYYY")
     envoye = st.form_submit_button("Estimer le prix", type="primary")
 
 if envoye:
@@ -67,6 +71,19 @@ with c1:
         st.markdown(f"Second avis — {g.NOMS.get(nom, nom)} : **{euros(prix)}** "
                     f"({'+' if prix > e.prix else ''}{nombre(100 * (prix / e.prix - 1), 1)} %)")
     st.caption(f"Code postal {e.code_postal} · section cadastrale {e.section} · modèle {e.version}")
+    if e.projete:
+        base_txt = mois_annee(e.date_donnees.isoformat())
+        if est.projection.get("methode") == "ipc":
+            ipc_txt = (" (IPC de ce mois pas encore publié : prolongé au rythme des 12 derniers mois)"
+                       if e.ipc_extrapole else "")
+            signe = "+" if e.coef_inflation >= 1 else ""
+            st.info(f"**Estimation projetée.** La vente du {date_fr(e.date_vente.isoformat())} est postérieure à la "
+                    f"dernière vente connue du modèle ({date_fr(e.date_donnees.isoformat())}) : le prix est estimé au "
+                    f"niveau du marché de {base_txt}, puis actualisé avec l'inflation "
+                    f"(**{signe}{nombre(100 * (e.coef_inflation - 1), 2)} %**){ipc_txt}.")
+        else:
+            st.info(f"**Estimation projetée.** La vente du {date_fr(e.date_vente.isoformat())} est postérieure à la "
+                    f"dernière vente connue du modèle : le prix est celui du marché de {base_txt}, sans actualisation.")
 with c2:
     st.map(pd.DataFrame({"lat": [e.latitude], "lon": [e.longitude]}), zoom=14, size=40, color="#257de0")
 

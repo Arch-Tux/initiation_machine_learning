@@ -39,7 +39,7 @@ if registry["versions"]:
     if len(table) > 1:
         st.altair_chart(g.evolution_versions(table), use_container_width=True, theme=None)
         st.caption("Chaque version est évaluée sur le test de son propre run (les 6 derniers mois des données "
-                   "disponibles) ; la porte de déploiement compare les modèles sur le même test.")
+                   "disponibles) ; la porte de déploiement compare les modèles sur les mêmes ventes.")
 else:
     st.info("Aucune version : lancer le pipeline ci-dessous.")
 
