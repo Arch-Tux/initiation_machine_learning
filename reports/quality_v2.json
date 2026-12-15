@@ -1,0 +1,175 @@
+{
+  "brut": {
+    "statut": "ok",
+    "rapports": [
+      {
+        "source": "ensemble des données brutes",
+        "nb_lignes": 38256,
+        "nb_ventes_appartements": 12085,
+        "periode": [
+          "2021-01-04",
+          "2026-06-30"
+        ],
+        "controles": [
+          {
+            "controle": "colonnes obligatoires présentes",
+            "statut": "ok",
+            "valeur": "toutes",
+            "seuil": null,
+            "bloquant": true
+          },
+          {
+            "controle": "commune attendue uniquement",
+            "statut": "ok",
+            "valeur": [
+              "87085"
+            ],
+            "seuil": "87085",
+            "bloquant": true
+          },
+          {
+            "controle": "dates valides",
+            "statut": "ok",
+            "valeur": 0,
+            "seuil": 0,
+            "bloquant": true
+          },
+          {
+            "controle": "au moins une vente d'appartement",
+            "statut": "ok",
+            "valeur": 12085,
+            "seuil": 1,
+            "bloquant": true
+          },
+          {
+            "controle": "% manquants valeur_fonciere (appartements)",
+            "statut": "ok",
+            "valeur": 0.01,
+            "seuil": 20.0,
+            "bloquant": true
+          },
+          {
+            "controle": "% manquants surface_reelle_bati (appartements)",
+            "statut": "ok",
+            "valeur": 0.0,
+            "seuil": 20.0,
+            "bloquant": true
+          },
+          {
+            "controle": "% coordonnées manquantes (appartements)",
+            "statut": "ok",
+            "valeur": 0.7,
+            "seuil": 20.0,
+            "bloquant": true
+          },
+          {
+            "controle": "% prix < 10000 € (retirés au prétraitement)",
+            "statut": "ok",
+            "valeur": 0.38,
+            "seuil": null,
+            "bloquant": false
+          },
+          {
+            "controle": "% surfaces hors bornes (retirées au prétraitement)",
+            "statut": "ok",
+            "valeur": 0.07,
+            "seuil": null,
+            "bloquant": false
+          }
+        ]
+      }
+    ]
+  },
+  "traite": {
+    "statut": "ok",
+    "rapports": [
+      {
+        "source": "data/processed/base.parquet",
+        "nb_lignes": 7367,
+        "nb_train": 6761,
+        "nb_test": 606,
+        "manquants_pct": {},
+        "controles": [
+          {
+            "controle": "schéma (colonnes)",
+            "statut": "ok",
+            "valeur": "toutes",
+            "seuil": null,
+            "bloquant": true
+          },
+          {
+            "controle": "schéma (types)",
+            "statut": "ok",
+            "valeur": "ok",
+            "seuil": null,
+            "bloquant": true
+          },
+          {
+            "controle": "% manquants max (colonne id_mutation)",
+            "statut": "ok",
+            "valeur": 0.0,
+            "seuil": 1.0,
+            "bloquant": true
+          },
+          {
+            "controle": "taille du train",
+            "statut": "ok",
+            "valeur": 6761,
+            "seuil": 1000,
+            "bloquant": true
+          },
+          {
+            "controle": "taille du test",
+            "statut": "ok",
+            "valeur": 606,
+            "seuil": 100,
+            "bloquant": true
+          },
+          {
+            "controle": "split chronologique (train avant test)",
+            "statut": "ok",
+            "valeur": true,
+            "seuil": null,
+            "bloquant": true
+          },
+          {
+            "controle": "prix et surfaces dans les bornes",
+            "statut": "ok",
+            "valeur": 0,
+            "seuil": 0,
+            "bloquant": true
+          },
+          {
+            "controle": "% appartements à 0 pièce principale",
+            "statut": "ok",
+            "valeur": 0.1,
+            "seuil": 1.0,
+            "bloquant": false
+          },
+          {
+            "controle": "% écart prix au m² médian test / train",
+            "statut": "ok",
+            "valeur": -5.85,
+            "seuil": 10,
+            "bloquant": false
+          },
+          {
+            "controle": "série IPC INSEE présente (projection)",
+            "statut": "ok",
+            "valeur": "data/reference/ipc_insee.csv",
+            "seuil": null,
+            "bloquant": true
+          },
+          {
+            "controle": "IPC publié jusqu'au dernier mois des données",
+            "statut": "ok",
+            "valeur": "2026-11",
+            "seuil": "2026-06",
+            "bloquant": false
+          }
+        ]
+      }
+    ]
+  },
+  "statut": "ok"
+}

@@ -1,0 +1,59 @@
+{
+  "etapes": [
+    {
+      "etape": "0. Données brutes",
+      "lignes": 38256,
+      "retirees": 0
+    },
+    {
+      "etape": "1. nature_mutation == Vente",
+      "lignes": 36537,
+      "retirees": 1719
+    },
+    {
+      "etape": "2. Mutations à un seul logement, qui est un appartement",
+      "lignes": 7663,
+      "retirees": 28874
+    },
+    {
+      "etape": "3. Sans local commercial dans la mutation",
+      "lignes": 7585,
+      "retirees": 78
+    },
+    {
+      "etape": "4. Prix et surface renseignés et > 0",
+      "lignes": 7584,
+      "retirees": 1
+    },
+    {
+      "etape": "5. Prix ≥ 10 000 €, surface entre 9 et 1000 m²",
+      "lignes": 7548,
+      "retirees": 36
+    },
+    {
+      "etape": "6. Coordonnées, code postal, parcelle et pièces renseignés",
+      "lignes": 7523,
+      "retirees": 25
+    },
+    {
+      "etape": "7. Prix au m² entre P1 et P99 du train (618 – 2977 €/m²)",
+      "lignes": 7367,
+      "retirees": 156
+    }
+  ],
+  "nb_lignes": 7367,
+  "nb_train": 6761,
+  "nb_test": 606,
+  "periode": [
+    "2021-01-04",
+    "2026-06-30"
+  ],
+  "debut_test": "2026-01-01",
+  "bornes_prix_m2": [
+    618.0,
+    2976.7
+  ],
+  "prix_m2_global_train": 1574.2,
+  "nb_sections": 102,
+  "nb_sections_fiables": 88
+}

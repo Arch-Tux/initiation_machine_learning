@@ -55,6 +55,8 @@ décisions ──► 4. prétraitement ──► 5. modèles ──► 6b. app b
   Les garde-t-on ? → **oui** (15/12/2026) : c'est l'exigence clé de l'énoncé ; tout lot déposé dans `data/incoming/` est traité.
 - [x] *(Optionnel)* **Actualiser les prix avec l'indice Notaires-INSEE** → **non**, mentionné comme limite dans le rapport (recommandé par l'énoncé, § 4.2).
   Sinon, le mentionner comme limite dans le rapport.
+  → Complété le 15/12/2026 (partie 11) : **projection par l'IPC INSEE** au-delà de la dernière vente connue,
+  estimations jusqu'au 31/12/2026, modèle servi réentraîné avec le 1er semestre 2026 (rapport § 5.6).
 
 ## 4. Détail des tâches
 
@@ -144,7 +146,7 @@ parce qu'elle est en log-log (sans ça, son RMSE dépasse 40 000 €). L'erreur 
 Sections attendues par l'énoncé (§ 6), adaptées à notre sujet :
 - [x] Zone choisie et justification : Limoges, appartements uniquement.
       **Signaler l'écart avec l'énoncé** (options proposées : Paris / Île-de-France / 77 ; deux modèles Maison / Appartement).
-- [x] Sources : DVF géolocalisées (index par commune 2021–2025 + fichier national du 1er semestre 2026), INSEE si utilisé.
+- [x] Sources : DVF géolocalisées (index par commune 2021–2025 + fichier national du 1er semestre 2026), IPC INSEE (série 011814630).
 - [x] EDA : reprendre la synthèse du notebook et les figures `reports/figures/eda_*.png`.
 - [x] Prétraitement : règles de nettoyage et effet de chaque étape (tableau de la section 9 de l'EDA).
 - [x] Modélisation : baseline vs RandomForest, RMSE / MAE / R², limites (petit jeu de données).

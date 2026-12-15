@@ -9,14 +9,16 @@ appartement à Limoges (Haute-Vienne, commune 87085) à partir des données DVF,
 - **Rapport** : [`docs/RAPPORT.md`](docs/RAPPORT.md)
 - Ce qu'il reste à faire : [`docs/RESTE_A_FAIRE.md`](docs/RESTE_A_FAIRE.md). Plan commun et règles Git : [`CLAUDE.md`](CLAUDE.md).
 
-## Résultats (modèle servi : v1, Random Forest)
+## Résultats (modèle servi : v2, Random Forest)
 
 | | RMSE | MAE | R² | Erreur médiane | À ±20 % du prix |
 |---|---:|---:|---:|---:|---:|
-| Test (1er semestre 2026, 606 ventes) | 29 981 € | 18 188 € | 0,66 | 16,8 % | 58 % |
-| Validation croisée temporelle (train) | 25 473 € ± 893 | 17 436 € | 0,73 | — | — |
+| Test (1er semestre 2026, 606 ventes) | 29 466 € | 18 286 € | 0,68 | 16,5 % | 58 % |
+| Validation croisée temporelle (train) | 25 310 € ± 833 | 17 266 € | 0,73 | — | — |
 
-Baseline (régression linéaire log-log) : RMSE test 28 733 €, écart non significatif (IC 95 % bootstrap).
+Baseline (régression linéaire log-log) : RMSE test 28 379 €, écart non significatif (IC 95 % bootstrap).
+Ces métriques sont celles du modèle entraîné jusqu'au 31/12/2025. Le modèle servi est ensuite réentraîné sur
+toutes les ventes (jusqu'au 30/06/2026) et estime jusqu'au 31/12/2026, avec une actualisation par l'IPC INSEE.
 Détails et limites dans le [rapport](docs/RAPPORT.md).
 
 ## Structure
@@ -32,6 +34,7 @@ docs/                rapport, reste à faire
 tests/               tests (pytest + streamlit.testing)
 data/raw/            DVF brutes de Limoges (versionnées)
 data/processed/      jeu nettoyé (base.parquet, versionné pour le CI)
+data/reference/      IPC mensuel de l'INSEE (projection des estimations dans le temps, versionné)
 data/incoming/       nouveaux lots de données → déclenchent le pipeline
 data/archive/        lots déjà traités
 models/              modèles versionnés (v1, v2, …) + registry.json (version servie)
@@ -54,8 +57,9 @@ Python 3.10. `scipy` est épinglé en 1.14.1 (les wheels 1.15 ne se chargent pas
 ```bash
 # Les fichiers bruts de Limoges sont déjà versionnés dans data/raw/ (mêmes données pour tout le groupe).
 # Pour les re-télécharger depuis data.gouv.fr :
-python -m src.download          # DVF géolocalisées Limoges (87085) → data/raw/
+python -m src.download          # DVF géolocalisées Limoges (87085) → data/raw/ + IPC INSEE → data/reference/
 python -m src.download --force  # re-télécharger
+python -m src.download --ipc    # mettre seulement l'IPC à jour (publié vers le 15 de chaque mois)
 ```
 
 Source : [DVF géolocalisées](https://files.data.gouv.fr/geo-dvf/latest/csv/) (data.gouv.fr), janvier 2021 → juin 2026.
@@ -86,8 +90,13 @@ python -m src.demo_phase_b          # démo avec de vraies données, dans un dos
 ```
 
 Étapes : qualité des données brutes → prétraitement → qualité du jeu nettoyé → entraînement → évaluation et
-**porte de déploiement** (RMSE pas pire de plus de 5 % que le modèle en prod, sur le même test) → `models/v<N>/`
-et `registry.json` → archivage du lot.
+**porte de déploiement** (RMSE pas pire de plus de 5 % que le modèle en prod, sur les ventes du test qu'il n'a
+pas vues) → réentraînement du modèle servi sur toutes les ventes → `models/v<N>/` et `registry.json` → archivage
+du lot.
+
+Estimations datées possibles jusqu'au **31/12/2026** : au-delà de la dernière vente connue (30/06/2026), le prix est
+actualisé avec l'inflation (IPC INSEE, `data/reference/ipc_insee.csv`, mise à jour : `python -m src.download --ipc`).
+Détails : [rapport § 5.6](docs/RAPPORT.md#56-estimer-dans-le-temps-jusquau-31122026).
 
 Sur GitHub, `.github/workflows/pipeline.yml` lance ce pipeline à chaque push dans `data/incoming/` sur `main`
 (ou à la main depuis l'onglet *Actions*), puis commite la nouvelle version. Il faut autoriser l'écriture des
