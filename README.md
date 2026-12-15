@@ -41,3 +41,31 @@ python -m src.download --force  # re-télécharger
 ```
 
 Source : [DVF géolocalisées](https://files.data.gouv.fr/geo-dvf/latest/csv/) (data.gouv.fr).
+
+
+## Flask app
+Cette application web permet à un utilisateur de renseigner les caractéristiques d'un bien immobilier via une interface web afin d'obtenir une estimation de son prix grâce à un modèle de Machine Learning.
+
+L'application est développée avec Flask (Python) pour la partie backend, et **HTML, CSS et JavaScript** pour l'interface utilisateur.
+
+### Structure du dossier
+app/
+├── __init__.py
+├── routes.py
+├── services.py
+├── templates/
+│   ├── base.html
+│   ├── index.html
+│   └── result.html
+└── static/
+    ├── css/
+    │   └── style.css
+    ├── js/
+    │   └── script.js
+    └── images/
+
+### Lancer l'application
+```shell
+# Lancer la commande à partir de la racine du projet /initiation_machine_learning
+python run.py
+```
