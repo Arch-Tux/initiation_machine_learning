@@ -9,7 +9,7 @@ du groupe qui n'utilisent pas Claude.
 
 TP « Estimation immobilière » (énoncé : `Exercice_ML_Estimation_Immobiliere.pdf`).
 
-- **Phase A** : prédire le prix de vente d'une maison ou d'un appartement à partir des données DVF,
+- **Phase A** : prédire le prix de vente d'un appartement à Limoges à partir des données DVF,
   puis servir le modèle dans une app Flask.
 - **Phase B** : un nouveau lot de données déposé dans `data/incoming/` déclenche automatiquement
   (GitHub Actions) les étapes qualité → prétraitement → réentraînement → évaluation → modèle
@@ -19,12 +19,13 @@ TP « Estimation immobilière » (énoncé : `Exercice_ML_Estimation_Immobiliere
 
 | Sujet | Décision |
 |---|---|
-| Zone | **Paris (département 75)** uniquement |
-| Données | DVF géolocalisées, les 5 dernières années de l'index `geo-dvf/latest` (2021 → 2025) |
+| Zone | **Limoges** uniquement (commune INSEE `87085`, département 87). Remplace Paris (choix du 15/12/2026). |
+| Données | DVF géolocalisées, fichiers **par commune**, les 5 dernières années de l'index `geo-dvf/latest` (2021 → 2025) |
 | Environnement | Travail **en local** (venv Python 3.10). Pas de Colab. Les notebooks servent uniquement à l'EDA. |
 | Code | Toute la logique est dans des scripts `src/*.py` lançables avec `python -m src.<module>` |
 | Configuration | Tous les paramètres (seuils, chemins, hyperparamètres) sont dans `config.yaml`, jamais en dur dans le code |
-| Modèles | **Deux modèles séparés** (Maison, Appartement). Pour chacun : une baseline LinearRegression et un RandomForest. Métriques : RMSE, MAE, R² |
+| Biens | **Ventes d'appartements uniquement** (`nature_mutation == "Vente"`, `type_local == "Appartement"`) |
+| Modèles | **Un seul type de bien** (Appartement) : une baseline LinearRegression et un RandomForest. Métriques : RMSE, MAE, R² |
 | Cible | `valeur_fonciere`, apprise en log (`log_target: true`) |
 | Split | **Chronologique** : les 6 derniers mois forment le jeu de test |
 | Déclencheur Phase B | **GitHub Actions** sur un push dans `data/incoming/**` (+ lancement manuel) |
@@ -52,6 +53,7 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 | 1 | `feature/setup` | requirements.txt, config.yaml, .gitignore, arborescence, README | ✅ fusionnée |
 | 2 | `feature/data-download` | `src/config.py`, `src/download.py` | ✅ fusionnée |
 | 2b | `feature/team-guide` | ce fichier + `.claude/settings.json` | ✅ fusionnée |
+| 2c | `feature/zone-limoges` | Changement de zone Paris → Limoges, appartements uniquement | ✅ terminée |
 | 3 | `feature/eda` | `notebooks/01_eda.ipynb`, figures `reports/figures/eda_*.png` | ✅ terminée |
 | 4 | `feature/preprocessing` | `src/quality.py`, `src/preprocess.py`, `data/processed/base.parquet` | ⏳ |
 | 5 | `feature/modeling` | `src/train.py`, `src/evaluate.py`, `src/package.py`, `models/v1/` | ⏳ |
@@ -66,20 +68,20 @@ Le workflow CI (partie 8) doit être fusionné dans `main` **avant** le push du 
 ## Détail des parties restantes
 
 ### 3. EDA (`notebooks/01_eda.ipynb`)
-- Charger les 5 fichiers `data/raw/dvf_<année>_75.csv.gz`.
+- Charger les 5 fichiers `data/raw/dvf_<année>_87085.csv`.
 - Décrire le jeu : nombre de lignes et de colonnes, types, taux de valeurs manquantes par colonne.
-- Distributions du prix et des surfaces, Maison vs Appartement, prix au m² par arrondissement
-  (`code_postal`), carte lat/lon.
+- Distributions du prix et des surfaces des appartements, prix au m² par zone (code postal, section
+  cadastrale), carte lat/lon.
 - Repérer le problème des **mutations multi-lignes** : une vente = plusieurs lignes qui partagent le
   même `id_mutation` (appartement + cave + parking), et `valeur_fonciere` est répétée sur chacune.
 - Finir par une synthèse qualité qui justifie les règles de nettoyage de la partie 4.
 
 ### 4. Prétraitement (`src/quality.py`, `src/preprocess.py`)
-- Filtres : `nature_mutation == "Vente"`, `type_local ∈ {Maison, Appartement}`.
+- Filtres : `nature_mutation == "Vente"`, `type_local == "Appartement"`.
 - Mutations : grouper par `id_mutation` et **ne garder que les ventes d'un seul logement**.
 - Retirer les prix ou surfaces manquants ou nuls, appliquer les bornes de `config.yaml`, puis retirer
-  les outliers de prix au m² (percentiles 1 % – 99 % par type de bien).
-- Features : surface, nombre de pièces, surface du terrain, code postal, lat/lon, année et mois,
+  les outliers de prix au m² (percentiles 1 % – 99 %).
+- Features : surface, nombre de pièces, code postal, lat/lon, année et mois,
   **prix au m² de référence par code postal calculé sur le jeu d'entraînement uniquement**
   (sinon il y a une fuite de données).
 - `quality.py` : vérifie le schéma, les manquants et les outliers, écrit `reports/quality_<version>.json`,
@@ -89,14 +91,14 @@ Le workflow CI (partie 8) doit être fusionné dans `main` **avant** le push du 
 - L'actualisation INSEE est optionnelle et repoussée (à mentionner dans le rapport).
 
 ### 5. Modélisation (`src/train.py`, `src/evaluate.py`, `src/package.py`)
-- Pour chaque type : LinearRegression (baseline) et RandomForest (paramètres dans `config.yaml`).
+- LinearRegression (baseline) et RandomForest (paramètres dans `config.yaml`), sur les appartements.
 - Sauvegarde avec `joblib` (compressé), en gardant chaque fichier bien sous 100 Mo (limite de GitHub).
 - `models/v<N>/` contient les modèles, les objets de prétraitement et `metrics.json`.
 - `models/registry.json` contient la liste des versions et `"current"` (la version servie par l'app).
-- Paris compte peu de maisons : le modèle Maison a donc peu de données. Le documenter.
+- Limoges a beaucoup moins de ventes que Paris : documenter la taille du jeu et son effet sur les métriques.
 
 ### 6. App Flask (`app/`)
-- Formulaire (type, surface, pièces, terrain, code postal) → prix estimé, plus une API JSON `POST /predict`.
+- Formulaire (surface, pièces, code postal / localisation) → prix estimé, plus une API JSON `POST /predict`.
 - L'app charge la version `current` de `models/registry.json` et affiche la version et les métriques.
 - Lancement : `flask --app app/app run`.
 
@@ -119,7 +121,7 @@ Le workflow CI (partie 8) doit être fusionné dans `main` **avant** le push du 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python -m src.download              # données brutes → data/raw/
+python -m src.download              # données brutes Limoges → data/raw/
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb   # ré-exécuter l'EDA (régénère reports/figures/)
 ```
 (compléter cette liste au fur et à mesure : preprocess, pipeline, app, tests…)

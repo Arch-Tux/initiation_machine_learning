@@ -1,8 +1,8 @@
 """Téléchargement des données DVF géolocalisées pour la zone choisie.
 
 Lit l'index https://files.data.gouv.fr/geo-dvf/latest/csv/, garde les
-`n_years` années les plus récentes et télécharge le fichier du département
-configuré pour chacune : data/raw/dvf_<annee>_<dep>.csv.gz
+`n_years` années les plus récentes et télécharge le fichier de la commune
+configurée pour chacune : data/raw/dvf_<annee>_<commune>.csv
 
 Usage :
     python -m src.download            # télécharge ce qui manque
@@ -45,20 +45,21 @@ def main(force: bool = False) -> list[Path]:
     cfg = load_config()
     base_url = cfg["data"]["dvf_base_url"].rstrip("/")
     dep = cfg["zone"]["departement"]
+    commune = cfg["zone"]["commune"]
     n_years = cfg["data"]["n_years"]
     raw_dir = ROOT / cfg["data"]["raw_dir"]
     raw_dir.mkdir(parents=True, exist_ok=True)
 
     years = list_years(base_url)[-n_years:]
-    print(f"Zone {cfg['zone']['name']} (dép. {dep}) — années : {years}")
+    print(f"Zone {cfg['zone']['name']} (commune {commune}, dép. {dep}) — années : {years}")
 
     paths = []
     for year in years:
-        dest = raw_dir / f"dvf_{year}_{dep}.csv.gz"
+        dest = raw_dir / f"dvf_{year}_{commune}.csv"
         if dest.exists() and not force:
             print(f"  {dest.name} déjà présent, ignoré")
         else:
-            url = f"{base_url}/{year}/departements/{dep}.csv.gz"
+            url = f"{base_url}/{year}/communes/{dep}/{commune}.csv"
             print(f"  téléchargement {url}")
             download_file(url, dest)
             print(f"  -> {dest.name} ({dest.stat().st_size / 1e6:.1f} Mo)")

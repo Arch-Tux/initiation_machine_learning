@@ -1,7 +1,7 @@
-# Estimation immobilière — Paris (DVF)
+# Estimation immobilière — Limoges (DVF)
 
-Projet de machine learning de bout en bout : prédiction du prix de vente d'un bien
-(maison ou appartement) à Paris à partir des données DVF, avec un pipeline automatisé
+Projet de machine learning de bout en bout : prédiction du prix de vente d'un
+appartement à Limoges (Haute-Vienne, commune 87085) à partir des données DVF, avec un pipeline automatisé
 **nouvelles données → réentraînement → redéploiement** déclenché par GitHub Actions.
 
 Énoncé : `Exercice_ML_Estimation_Immobiliere.pdf`
@@ -34,7 +34,7 @@ pip install -r requirements.txt
 ## Données
 
 ```bash
-python -m src.download          # DVF géolocalisées Paris (75), 5 dernières années → data/raw/
+python -m src.download          # DVF géolocalisées Limoges (87085), 5 dernières années → data/raw/
 python -m src.download --force  # re-télécharger
 ```
 

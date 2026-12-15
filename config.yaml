@@ -1,8 +1,9 @@
 # Configuration centrale du projet (lue par tous les scripts de src/)
 
 zone:
-  name: Paris
-  departement: "75"
+  name: Limoges
+  departement: "87"        # Haute-Vienne
+  commune: "87085"         # code INSEE de Limoges (fichiers DVF par commune)
 
 data:
   # Index des fichiers DVF géolocalisés (un CSV par année et par département)
@@ -15,7 +16,7 @@ data:
 
 filters:
   nature_mutation: Vente
-  type_local: [Maison, Appartement]
+  type_local: [Appartement]   # on ne modélise que les appartements
 
 cleaning:
   # Bornes "physiques" (valeurs aberrantes évidentes)
