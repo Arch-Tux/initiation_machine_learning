@@ -53,7 +53,27 @@
     618.0,
     2976.7
   ],
-  "prix_m2_global_train": 1574.2,
+  "bornes_coeur_marche": [
+    865.4,
+    2477.4
+  ],
+  "regle_coherence_m2_par_piece": [
+    8,
+    60
+  ],
+  "nb_coeur_marche": {
+    "test": 551,
+    "train": 6210
+  },
+  "nb_incoherentes": {
+    "test": 2,
+    "train": 15
+  },
+  "nb_ventes_serie": {
+    "test": 0,
+    "train": 74
+  },
+  "prix_m2_global_train": 1574.1,
   "nb_sections": 102,
   "nb_sections_fiables": 88
 }
