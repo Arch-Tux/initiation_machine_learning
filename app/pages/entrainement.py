@@ -135,6 +135,7 @@ for nom in [servi, *[n for n in t if n != servi]]:
     val = ent.get("validation", {}).get("resultats", {}).get(nom)
     lignes.append({
         "Modèle": nom_m(nom) + (" (servi)" if nom == servi else ""),
+        "Erreur médiane entraînement": pct(tr["mdape"]) if "mdape" in tr else "—",
         "Erreur médiane test": pct(t[nom]["mdape"]),
         "Erreur médiane test (cœur)": pct(tc[nom]["mdape"]) if nom in tc else "—",
         "Erreur médiane validation (cœur)": pct(val["mdape_coeur"]) if val and "mdape_coeur" in val else "—",
@@ -145,7 +146,11 @@ for nom in [servi, *[n for n in t if n != servi]]:
         "RMSE validation croisée": f"{euros(cv['moyenne']['rmse'])} ± {euros(cv['ecart_type']['rmse'])}",
         "R² entraînement": nombre(tr["r2"], 3),
     })
-st.dataframe(pd.DataFrame(lignes), hide_index=True, use_container_width=True)
+st.dataframe(pd.DataFrame(lignes), hide_index=True, use_container_width=True, column_config={
+    "Erreur médiane entraînement": st.column_config.TextColumn(
+        help="Erreur du modèle sur ses propres ventes d'entraînement (2021 → 2025, après son filtre P1–P99 ou "
+             "P5–P95). Un grand écart avec la validation et le test signale du sur-apprentissage."),
+})
 ecart_md = m.get("bootstrap", {}).get("ecart_mdape_coeur_servi_moins_autre", {}).get(autre)
 if ecart_md:
     st.caption(
