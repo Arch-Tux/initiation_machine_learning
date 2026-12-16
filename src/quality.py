@@ -44,6 +44,12 @@ SCHEMA_TRAITE = {
     "mois": ptypes.is_integer_dtype,
     "prix_m2": ptypes.is_float_dtype,
     "prix_m2_ref_section": ptypes.is_float_dtype,
+    # Itération 2 : prix des ventes voisines et ventes signalées par le prétraitement
+    "pm2_voisins": ptypes.is_float_dtype,
+    "dist_voisins": ptypes.is_float_dtype,
+    "coherent": ptypes.is_bool_dtype,
+    "coeur_marche": ptypes.is_bool_dtype,
+    "vente_serie": ptypes.is_bool_dtype,
     "jeu": ptypes.is_object_dtype,
 }
 
@@ -130,6 +136,18 @@ def check_processed(df: pd.DataFrame, cfg: dict) -> dict:
     zero_pieces = round(100 * float((df["nombre_pieces_principales"] == 0).mean()), 2)
     controles.append(_controle("% appartements à 0 pièce principale", zero_pieces <= 1.0, zero_pieces, 1.0,
                                bloquant=False))
+
+    # Itération 2 : ventes isolées par la règle de cohérence (pas retirées), cœur de marché, ventes en série
+    incoherentes = round(100 * float((~df["coherent"]).mean()), 2)
+    controles.append(_controle("% ventes incohérentes surface / pièces (isolées de l'entraînement)",
+                               incoherentes <= 5.0, incoherentes, 5.0, bloquant=False))
+    coeur_test = df.loc[df["jeu"] == "test", "coeur_marche"]
+    if len(coeur_test):
+        pct_coeur = round(100 * float(coeur_test.mean()), 2)
+        controles.append(_controle("% du test dans le cœur de marché (P5 – P95 du train)", pct_coeur >= 80.0,
+                                   pct_coeur, 80.0, bloquant=False))
+    controles.append(_controle("% ventes en série (≥ 3 le même jour dans la même voie)", True,
+                               round(100 * float(df["vente_serie"].mean()), 2), bloquant=False))
 
     # Dérive : écart entre le prix au m² médian du test et celui du train (informatif)
     med = df.groupby("jeu")["prix_m2"].median()

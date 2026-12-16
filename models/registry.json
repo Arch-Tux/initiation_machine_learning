@@ -1,5 +1,5 @@
 {
-  "current": "v2",
+  "current": "v3",
   "versions": [
     {
       "version": "v1",
@@ -48,6 +48,36 @@
       },
       "deploye": true,
       "decision": "RMSE 29 466 € ≤ 30 939 € (RMSE de v1 sur les 606 ventes du test postérieures à ses données + 5%) : déployé."
+    },
+    {
+      "version": "v3",
+      "date": "2026-12-16T13:56:50",
+      "declencheur": "manuel",
+      "modele_servi": "lightgbm",
+      "metriques_test": {
+        "rmse": 26582.39949817189,
+        "mae": 17212.754390107595,
+        "r2": 0.7359968923546032,
+        "mape": 20.86470921207394,
+        "mdape": 15.542873707435877,
+        "mdape_coeur": 14.132301078254184
+      },
+      "nb_train": 6761,
+      "nb_test": 606,
+      "periode": [
+        "2021-01-04",
+        "2026-06-30"
+      ],
+      "modele_servi_entraine_sur": {
+        "refit": true,
+        "nb_lignes": 7367,
+        "periode": [
+          "2021-01-04",
+          "2026-06-30"
+        ]
+      },
+      "deploye": true,
+      "decision": "RMSE 26 582 € ≤ 30 939 € (RMSE de v2 enregistré à son évaluation + 5%) : déployé. Repli sur ce RMSE : 0 vente(s) du test seulement après les données de v2 (minimum 100)."
     }
   ]
 }

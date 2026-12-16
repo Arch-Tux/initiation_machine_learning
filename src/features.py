@@ -2,6 +2,7 @@
 
 Les "objets de prétraitement" sont les tables de référence calculées sur le jeu d'entraînement :
 - prix au m² médian par section cadastrale (avec repli sur la médiane globale) ;
+- ventes de référence pour le prix des ventes voisines (itération 2) ;
 - localisation des voies (pour que l'utilisateur de l'app choisisse une rue au lieu de coordonnées) ;
 - points de vente (lat/lon → section cadastrale la plus proche).
 Ils sont sauvegardés avec le modèle (models/v<N>/preprocessing.joblib), avec les paramètres de projection
@@ -11,8 +12,11 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from sklearn.neighbors import NearestNeighbors
 
 from src.config import chemin
+
+KM_PAR_DEGRE = 111.0
 
 
 def section_cadastrale(id_parcelle: pd.Series) -> pd.Series:
@@ -21,17 +25,33 @@ def section_cadastrale(id_parcelle: pd.Series) -> pd.Series:
 
 
 def feature_columns(cfg: dict) -> tuple[list[str], list[str]]:
+    """Variables de l'itération 1 : (numériques, catégorielles)."""
     return list(cfg["features"]["numeric"]), list(cfg["features"]["categorical"])
+
+
+def variables_modele(cfg: dict, voisins: bool) -> tuple[list[str], list[str]]:
+    """Variables d'un modèle : celles de l'itération 1, plus les variables de voisinage si `voisins`."""
+    num, cat = feature_columns(cfg)
+    return num + (list(cfg["features"].get("neighbors", [])) if voisins else []), cat
+
+
+def lignes_coherentes(df: pd.DataFrame) -> pd.Series:
+    """Ventes retenues pour apprendre (colonne `coherent` du prétraitement ; toutes si elle est absente)."""
+    if "coherent" not in df.columns:
+        return pd.Series(True, index=df.index)
+    return df["coherent"].astype(bool)
 
 
 def fit_reference_tables(df: pd.DataFrame, cfg: dict) -> dict:
     """Calcule les tables de référence.
 
-    Le prix au m² de référence n'utilise QUE les lignes du jeu d'entraînement (sinon fuite de données).
+    Le prix au m² de référence et les ventes voisines n'utilisent QUE les lignes du jeu d'entraînement (sinon fuite
+    de données), et parmi elles les ventes cohérentes (itération 2 : les ventes isolées ne servent pas de référence).
     Les tables de localisation (voies, points) n'utilisent pas la cible : on prend toutes les lignes.
     """
     train = df[df["jeu"] == "train"]
-    par_section = train.groupby("section")["prix_m2"].agg(["count", "median"])
+    ref = train[lignes_coherentes(train)]
+    par_section = ref.groupby("section")["prix_m2"].agg(["count", "median"])
     min_ventes = int(cfg["features"]["ref_min_sales"])
 
     voies = (
@@ -48,8 +68,9 @@ def fit_reference_tables(df: pd.DataFrame, cfg: dict) -> dict:
         .sort_values("adresse_nom_voie")
     )
 
+    lat0 = float(ref["latitude"].median())
     return {
-        "prix_m2_global": float(train["prix_m2"].median()),
+        "prix_m2_global": float(ref["prix_m2"].median()),
         "prix_m2_section": par_section["median"].round(1).to_dict(),
         "nb_ventes_section": par_section["count"].astype(int).to_dict(),
         "ref_min_sales": min_ventes,
@@ -57,7 +78,44 @@ def fit_reference_tables(df: pd.DataFrame, cfg: dict) -> dict:
         "points": df[["latitude", "longitude", "section", "code_postal"]].reset_index(drop=True),
         "date_max_train": str(train["date_mutation"].max().date()),
         "date_max": str(df["date_mutation"].max().date()),
+        # Ventes de référence du prix des voisins : coordonnées en km, prix au m², identifiant (pour s'exclure soi-même)
+        "voisins": {
+            "k": int(cfg["features"].get("neighbors_k", 10)),
+            "lat0": lat0,
+            "xy": en_km(ref["latitude"], ref["longitude"], lat0),
+            "prix_m2": ref["prix_m2"].to_numpy(dtype=float),
+            "ids": ref["id_mutation"].astype(str).to_numpy() if "id_mutation" in ref else np.array([], dtype=str),
+        },
     }
+
+
+def en_km(lat, lon, lat0: float) -> np.ndarray:
+    """Coordonnées planes approchées en km (suffisant à l'échelle d'une commune)."""
+    lat, lon = np.asarray(lat, dtype=float), np.asarray(lon, dtype=float)
+    return np.c_[lat * KM_PAR_DEGRE, lon * KM_PAR_DEGRE * np.cos(np.radians(lat0))]
+
+
+def prix_voisins(df: pd.DataFrame, tables: dict) -> tuple[np.ndarray, np.ndarray]:
+    """Prix au m² médian des k ventes de référence les plus proches, et leur distance moyenne (km).
+
+    Une vente qui fait elle-même partie des ventes de référence (même `id_mutation`) est exclue de ses propres
+    voisins : sinon le modèle apprendrait sur une variable qui contient sa cible (fuite)."""
+    v = tables["voisins"]
+    n = len(v["prix_m2"])
+    if n < 2:
+        return np.full(len(df), tables["prix_m2_global"]), np.zeros(len(df))
+    dist, idx = NearestNeighbors(n_neighbors=min(v["k"] + 1, n)).fit(v["xy"]).kneighbors(
+        en_km(df["latitude"], df["longitude"], v["lat0"]))
+    # On retire une colonne par ligne : la vente elle-même si elle est parmi ses voisins, sinon la plus lointaine
+    if "id_mutation" in df.columns and len(v["ids"]):
+        soi = df["id_mutation"].astype(str).map(pd.Series(np.arange(n), index=v["ids"])).to_numpy(dtype=float)
+    else:
+        soi = np.full(len(df), np.nan)
+    garder = idx != soi[:, None]
+    garder[garder.all(axis=1), -1] = False
+    k = idx.shape[1] - 1
+    idx, dist = idx[garder].reshape(-1, k), dist[garder].reshape(-1, k)
+    return np.median(v["prix_m2"][idx], axis=1), dist.mean(axis=1)
 
 
 def prix_m2_reference(sections: pd.Series, tables: dict) -> pd.Series:
@@ -70,9 +128,12 @@ def prix_m2_reference(sections: pd.Series, tables: dict) -> pd.Series:
 
 
 def add_model_features(df: pd.DataFrame, tables: dict) -> pd.DataFrame:
-    """Ajoute les features qui dépendent des tables de référence."""
+    """Ajoute les features qui dépendent des tables de référence (prix de la section ; prix des ventes voisines
+    si les tables en contiennent : versions de l'itération 2)."""
     out = df.copy()
     out["prix_m2_ref_section"] = prix_m2_reference(out["section"], tables)
+    if "voisins" in tables and len(out) and {"latitude", "longitude"} <= set(out.columns):
+        out["pm2_voisins"], out["dist_voisins"] = prix_voisins(out, tables)
     return out
 
 

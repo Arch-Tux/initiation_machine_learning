@@ -27,13 +27,17 @@ if registry["versions"]:
             "rmse_txt": euros(v["metriques_test"]["rmse"]), "statut": statut, "decision": v["decision"],
             "Modèle": g.NOMS.get(v["modele_servi"], v["modele_servi"]), "MAE": euros(v["metriques_test"]["mae"]),
             "R²": nombre(v["metriques_test"]["r2"], 3), "MAPE": pct(v["metriques_test"]["mape"]),
+            "Erreur médiane": pct(v["metriques_test"]["mdape"]) if "mdape" in v["metriques_test"] else "—",
+            "Erreur médiane (cœur)": pct(v["metriques_test"]["mdape_coeur"])
+            if "mdape_coeur" in v["metriques_test"] else "—",
             "Ventes (train / test)": f"{nombre(v['nb_train'])} / {nombre(v['nb_test'])}",
             "Données jusqu'au": date_fr(v["periode"][1]), "Déclencheur": v.get("declencheur", "—"),
         })
     table = pd.DataFrame(lignes)
     st.dataframe(table.rename(columns={"version": "Version", "date_txt": "Date", "rmse_txt": "RMSE test",
                                        "statut": "Statut", "decision": "Décision"})
-                 [["Version", "Statut", "Date", "Déclencheur", "Modèle", "RMSE test", "MAE", "R²", "MAPE",
+                 [["Version", "Statut", "Date", "Déclencheur", "Modèle", "Erreur médiane", "Erreur médiane (cœur)",
+                   "RMSE test", "MAE", "R²", "MAPE",
                    "Ventes (train / test)", "Données jusqu'au", "Décision"]].iloc[::-1],
                  hide_index=True, use_container_width=True)
     if len(table) > 1:

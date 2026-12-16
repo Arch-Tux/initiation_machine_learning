@@ -22,7 +22,6 @@ def env(tmp_path, cfg, brut):
         "pipeline_history": str(tmp_path / "reports" / "runs.json"), "pipeline_log": str(tmp_path / "run.log"),
     })
     cfg["model"].update(cv_folds=2, bootstrap=20, permutation_repeats=1)
-    cfg["model"]["random_forest"]["n_estimators"] = 5
     brut.to_csv(tmp_path / "data" / "raw_dir" / f"dvf_2025_{cfg['zone']['commune']}.csv", index=False)
     return tmp_path, cfg
 
@@ -39,6 +38,12 @@ def test_premier_run_puis_rien_a_faire(env):
     assert r1["statut"] == "déployé" and r1["version"] == "v1"
     assert load_registry(cfg)["current"] == "v1"
     assert (tmp / "models" / "v1" / "metrics.json").exists()
+    # itération 2 : tous les modèles candidats et la moyenne sont versionnés, réglés sur la validation
+    noms = {f.stem.removeprefix("model_") for f in (tmp / "models" / "v1").glob("model_*.joblib")}
+    assert noms == {*cfg["model"]["modeles"], "moyenne"}
+    metrics = json.loads((tmp / "models" / "v1" / "metrics.json").read_text())
+    assert metrics["modele_servi"] in noms and set(metrics["test"]) == noms
+    assert "resultats" in metrics["entrainement"]["validation"]
     assert pipeline.run(cfg)["statut"] == "rien à faire"
     assert len(json.loads((tmp / "reports" / "runs.json").read_text())) == 1
 

@@ -16,7 +16,9 @@ if not registry["current"]:
     st.stop()
 
 est = donnees.estimateur(registry["current"])
-noms_modeles = {"random_forest": "Random Forest", "linear_regression": "régression linéaire"}
+noms_modeles = {n: i.get("nom", g.NOMS.get(n, n)) for n, i in est.metrics["entrainement"]["modeles"].items()}
+baseline = "linear_regression" if "linear_regression" in est.modeles and est.nom_modele != "linear_regression" \
+    else next((n for n in est.modeles if n != est.nom_modele), None)
 actualisation = ("actualisé avec l'inflation (IPC INSEE)" if est.projection.get("methode") == "ipc"
                  else "au niveau du dernier mois connu")
 st.caption(f"Modèle servi : **{est.version}** ({noms_modeles.get(est.nom_modele, est.nom_modele)}), entraîné sur "
@@ -62,14 +64,27 @@ with c1:
     st.markdown(f"Fourchette probable : **{euros(e.prix_bas)} – {euros(e.prix_haut)}**")
     st.caption("80 % des ventes du jeu de test avaient un prix réel dans une fourchette de cette largeur autour du "
                "prix prédit.")
-    m1, m2 = st.columns(2)
+    m1, m2, m3 = st.columns(3)
     m1.metric("Prix au m² estimé", f"{nombre(e.prix_m2)} €/m²")
-    m2.metric(f"Prix au m² de référence (section {e.section[-2:]})", f"{nombre(e.prix_m2_ref_section)} €/m²",
+    m2.metric(f"Prix au m² de la section {e.section[-2:]}", f"{nombre(e.prix_m2_ref_section)} €/m²",
               help="Médiane des ventes d'appartements de la section cadastrale dans le jeu d'entraînement "
                    "(médiane de Limoges si la section a trop peu de ventes).")
-    for nom, prix in e.autres_modeles.items():
-        st.markdown(f"Second avis — {g.NOMS.get(nom, nom)} : **{euros(prix)}** "
-                    f"({'+' if prix > e.prix else ''}{nombre(100 * (prix / e.prix - 1), 1)} %)")
+    if e.pm2_voisins is not None:
+        m3.metric("Prix au m² des 10 ventes voisines", f"{nombre(e.pm2_voisins)} €/m²",
+                  help="Médiane du prix au m² des 10 ventes d'appartements les plus proches (variable ajoutée par "
+                       "l'itération 2).")
+
+    def avis(nom: str, prix: float) -> str:
+        return (f"{noms_modeles.get(nom, nom)} : **{euros(prix)}** "
+                f"({'+' if prix > e.prix else ''}{nombre(100 * (prix / e.prix - 1), 1)} %)")
+
+    if baseline in e.autres_modeles:
+        st.markdown("Second avis — " + avis(baseline, e.autres_modeles[baseline]))
+    autres = {n: p for n, p in e.autres_modeles.items() if n != baseline}
+    if autres:
+        with st.expander("Avis des autres modèles"):
+            for nom, prix in autres.items():
+                st.markdown("- " + avis(nom, prix))
     st.caption(f"Code postal {e.code_postal} · section cadastrale {e.section} · modèle {e.version}")
     if e.projete:
         base_txt = mois_annee(e.date_donnees.isoformat())
@@ -89,13 +104,14 @@ with c2:
 
 st.subheader("Prix estimé selon la surface")
 courbe = est.courbe_surface(e)
-courbe["modele"] = courbe["modele"].map(g.NOMS)
+courbe = courbe[courbe["modele"].isin([est.nom_modele, baseline])]   # modèle servi et baseline
+courbe["modele"] = courbe["modele"].map(lambda n: g.NOMS.get(n, n))
 courbe["surface_txt"] = courbe["surface"].map(lambda v: f"{nombre(v)} m²")
 courbe["prix_txt"] = courbe["prix"].map(euros)
 st.altair_chart(g.courbe_surface(courbe, e.surface), use_container_width=True, theme=None)
-st.caption("Même adresse, mêmes pièces et dépendances, seule la surface varie. La régression linéaire donne une "
-           "courbe lisse ; le Random Forest procède par paliers (il découpe les surfaces en intervalles appris sur "
-           "peu de ventes), ce qui explique des sauts locaux.")
+st.caption("Même adresse, mêmes pièces et dépendances, seule la surface varie (modèle servi et baseline). La "
+           "régression linéaire donne une courbe lisse ; les modèles à arbres procèdent par paliers (ils découpent les "
+           "surfaces en intervalles appris sur peu de ventes), ce qui explique des sauts locaux.")
 
 st.subheader("Ventes comparables")
 base = donnees.base()

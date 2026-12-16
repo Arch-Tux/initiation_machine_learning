@@ -5,6 +5,9 @@ scikit-learn==1.5.2
 # scipy (dépendance de scikit-learn) épinglé : les wheels 1.15.x ne se chargent pas sur macOS 27
 scipy==1.14.1
 joblib==1.4.2
+# Itération 2 : gradient boosting. Sur macOS, ils ont besoin d'OpenMP : `brew install libomp`
+xgboost==3.2.0
+lightgbm==4.7.0
 streamlit==1.41.1
 matplotlib==3.9.2
 seaborn==0.13.2

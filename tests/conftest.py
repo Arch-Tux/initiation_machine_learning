@@ -17,6 +17,12 @@ def cfg():
     c["quality"]["min_rows_train"] = 1
     c["quality"]["min_rows_test"] = 1
     c["deployment"]["min_ventes_comparaison"] = 1
+    # Itération 2 : une seule combinaison par grille et peu d'arbres (tests rapides)
+    for spec in c["model"]["modeles"].values():
+        if spec.get("grille"):
+            spec["grille"] = {k: v[:1] for k, v in spec["grille"].items()}
+        if "n_estimators" in (spec.get("fixe") or {}):
+            spec["fixe"]["n_estimators"] = 5
     return c
 
 

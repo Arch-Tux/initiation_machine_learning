@@ -1,8 +1,11 @@
 """Graphiques Altair du tableau de bord.
 
-Règles suivies (palette validée, voir README) : la couleur suit le modèle (bleu = Random Forest,
-orange = baseline, jamais selon le rang), un seul axe des ordonnées par graphique, traits fins,
-info-bulle au survol, grille discrète, et un tableau des valeurs à côté de chaque graphique.
+Règles suivies (palette validée, voir README) : la couleur suit le modèle, jamais son rang (bleu = Random Forest,
+orange = baseline, aqua = moyenne, violet = XGBoost, magenta foncé = LightGBM, vert foncé = arbre de décision).
+Six couleurs ne se distinguent pas toutes deux à deux (validateur, toutes paires) : un graphique ne compare que deux
+modèles, le modèle servi et la baseline, et chaque couleur a été validée face à l'orange de la baseline. Les autres
+modèles sont dans les tableaux. Un seul axe des ordonnées par graphique, traits fins, info-bulle au survol, grille
+discrète, et un tableau des valeurs à côté de chaque graphique.
 """
 from __future__ import annotations
 
@@ -12,10 +15,14 @@ import pandas as pd
 import pydeck as pdk
 
 from app.format import euros, nombre, pct
+from src.modeles import NOMS
 
 BLEU, ORANGE = "#257de0", "#f47230"
-NOMS = {"random_forest": "Random Forest", "linear_regression": "Régression linéaire (baseline)"}
-COULEURS = {NOMS["random_forest"]: BLEU, NOMS["linear_regression"]: ORANGE}
+# Palette catégorielle validée, ordre fixe : chaque modèle garde sa couleur d'une version à l'autre
+COULEURS = {
+    NOMS["random_forest"]: BLEU, NOMS["linear_regression"]: ORANGE, NOMS["moyenne"]: "#00b894",
+    NOMS["xgboost"]: "#6a4ce2", NOMS["lightgbm"]: "#b8336a", NOMS["decision_tree"]: "#006c10",
+}
 ENCRE_2, GRILLE, AXE, NEUTRE = "#666666", "#e7e7e7", "#c2c2c2", "#9c9c9c"
 RAMPE_BLEUE = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
 POLICE = "system-ui, -apple-system, 'Segoe UI', sans-serif"
@@ -24,8 +31,10 @@ LABEL_EUROS = "replace(format(datum.value, ',.0f'), regexp(',', 'g'), ' ') + ' �
 LABEL_ENTIER = "replace(format(datum.value, ',.0f'), regexp(',', 'g'), ' ')"
 
 
-def echelle_modeles() -> alt.Scale:
-    return alt.Scale(domain=list(COULEURS), range=list(COULEURS.values()))
+def echelle_modeles(presents=None) -> alt.Scale:
+    """Couleur fixe par modèle ; domaine limité aux modèles présents (la légende ne liste que ceux-là)."""
+    noms = [n for n in COULEURS if presents is None or n in set(presents)]
+    return alt.Scale(domain=noms, range=[COULEURS[n] for n in noms])
 
 
 def style(chart: alt.Chart, hauteur: int = 320) -> alt.Chart:
@@ -46,7 +55,7 @@ def validation_croisee(plis: pd.DataFrame) -> alt.Chart:
         x=alt.X("periode:N", sort=None, title="Période de validation du pli", axis=alt.Axis(labelAngle=0)),
         y=alt.Y("rmse:Q", title="RMSE", scale=alt.Scale(zero=False, nice=True),
                 axis=alt.Axis(labelExpr=LABEL_EUROS, tickCount=5)),
-        color=alt.Color("modele:N", scale=echelle_modeles()),
+        color=alt.Color("modele:N", scale=echelle_modeles(plis["modele"])),
     )
     lignes = base.mark_line(strokeWidth=2)
     points = base.mark_point(filled=True, size=80, opacity=1, stroke="white", strokeWidth=2).encode(
@@ -96,7 +105,7 @@ def erreurs_par_segment(seg: pd.DataFrame, titre_x: str) -> alt.Chart:
                 scale=alt.Scale(paddingInner=0.25)),
         xOffset=alt.XOffset("modele:N", scale=alt.Scale(paddingInner=0.06)),
         y=alt.Y("erreur:Q", title="Erreur absolue médiane (%)"),
-        color=alt.Color("modele:N", scale=echelle_modeles()),
+        color=alt.Color("modele:N", scale=echelle_modeles(seg["modele"])),
         tooltip=[alt.Tooltip("segment:N", title=titre_x), alt.Tooltip("modele:N", title="Modèle"),
                  alt.Tooltip("erreur_txt:N", title="Erreur médiane"), alt.Tooltip("biais_txt:N", title="Biais médian"),
                  alt.Tooltip("n:Q", title="Ventes")])
@@ -148,7 +157,7 @@ def importances(df: pd.DataFrame, titre_x: str, pourcentage: bool = False) -> al
         x=alt.X("valeur:Q", title=titre_x, scale=alt.Scale(domainMin=0, clamp=True, nice=True),
                 axis=alt.Axis(labelExpr="format(datum.value * 100, '.0f') + ' %'") if pourcentage
                 else alt.Axis(labelExpr="replace(format(datum.value, '.2f'), '.', ',')")),
-        color=alt.Color("modele:N", scale=echelle_modeles(), legend=legende),
+        color=alt.Color("modele:N", scale=echelle_modeles(df["modele"]), legend=legende),
         tooltip=[alt.Tooltip("variable:N", title="Variable"), alt.Tooltip("modele:N", title="Modèle"),
                  alt.Tooltip("valeur_txt:N", title="Importance")])
     return style(chart, max(260, 46 * len(ordre)))
@@ -195,7 +204,7 @@ def courbe_surface(df: pd.DataFrame, surface: float) -> alt.Chart:
         x=alt.X("surface:Q", title="Surface (m²)", scale=alt.Scale(zero=False, nice=False)),
         y=alt.Y("prix:Q", title="Prix estimé", scale=alt.Scale(zero=False),
                 axis=alt.Axis(labelExpr=LABEL_EUROS, tickCount=5)),
-        color=alt.Color("modele:N", scale=echelle_modeles()),
+        color=alt.Color("modele:N", scale=echelle_modeles(df["modele"])),
     )
     lignes = base.mark_line(strokeWidth=2)
     points = base.mark_point(filled=True, size=80, stroke="white", strokeWidth=2).encode(
@@ -245,7 +254,7 @@ def segments(pred: pd.DataFrame, cle: pd.Series, modeles: list[str]) -> pd.DataF
         g = pd.DataFrame({"segment": cle, "abs": rel.abs() * 100, "rel": rel * 100}).groupby(
             "segment", observed=True, sort=True)
         for seg, grp in g:
-            lignes.append({"segment": str(seg), "modele": NOMS[m], "erreur": float(grp["abs"].median()),
+            lignes.append({"segment": str(seg), "modele": NOMS.get(m, m), "erreur": float(grp["abs"].median()),
                            "biais": float(grp["rel"].median()), "n": int(len(grp))})
     d = pd.DataFrame(lignes)
     d["erreur_txt"] = d["erreur"].map(pct)

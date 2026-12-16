@@ -6,7 +6,8 @@
 2. qualité brute  : schéma, commune, manquants des lots et de l'ensemble (porte de qualité)
 3. prétraitement  : data/raw + data/archive + lots entrants → data/processed/base.parquet
 4. qualité nettoyé: schéma, types, tailles train / test (porte de qualité)
-5. entraînement   : baseline + Random Forest, validation croisée temporelle
+5. entraînement   : baseline + 4 modèles à arbres et leur moyenne, réglés sur la validation, validation
+                    croisée temporelle (itération 2)
 6. évaluation     : métriques de test, comparaison avec le modèle en prod (porte de déploiement)
 7. packaging      : models/v<N>/ + registry.json ("current" ne change que si la porte est franchie)
 8. archivage      : les lots traités passent de data/incoming/ à data/archive/

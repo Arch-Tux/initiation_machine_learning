@@ -9,7 +9,13 @@ Règles (justifiées dans notebooks/01_eda.ipynb, section 9) :
 6. coordonnées renseignées
 7. split chronologique : les `test_months` derniers mois = test
 8. prix au m² entre P1 et P99 (percentiles calculés sur le train, appliqués partout)
-9. features, dont le prix au m² de référence par section cadastrale (calculé sur le train uniquement)
+9. features, dont le prix au m² de référence par section cadastrale et le prix des ventes voisines
+   (calculés sur le train uniquement)
+
+Itération 2 : des ventes sont signalées, pas supprimées (« isoler avant de retirer », cours PDD) :
+- `coherent` : au moins une pièce et 8 à 60 m² par pièce (les autres ne servent pas à apprendre) ;
+- `coeur_marche` : prix au m² entre P5 et P95 du train (indicateur principal, filtre d'entraînement possible) ;
+- `vente_serie` : au moins 3 ventes le même jour dans la même voie (suivies comme un segment).
 
 Lancement : python -m src.preprocess
 """
@@ -37,7 +43,8 @@ DTYPES_TEXTE = {
 COLONNES_SORTIE = [
     "id_mutation", "date_mutation", "valeur_fonciere", "surface_reelle_bati",
     "nombre_pieces_principales", "nb_dependances", "code_postal", "section", "adresse_nom_voie",
-    "latitude", "longitude", "annee", "mois", "prix_m2", "prix_m2_ref_section", "jeu",
+    "latitude", "longitude", "annee", "mois", "prix_m2", "prix_m2_ref_section", "pm2_voisins", "dist_voisins",
+    "coherent", "coeur_marche", "vente_serie", "jeu",
 ]
 
 
@@ -154,20 +161,32 @@ def preprocess(df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, dict, dict]:
     d["mois"] = d["date_mutation"].dt.month
     d["prix_m2"] = d["valeur_fonciere"] / d["surface_reelle_bati"]
 
+    # Itération 2 : règle de cohérence surface / pièces et ventes en série (signalées, pas supprimées)
+    pieces = d["nombre_pieces_principales"]
+    m2_par_piece = d["surface_reelle_bati"] / pieces.clip(lower=1)
+    d["coherent"] = pieces.ge(1) & m2_par_piece.between(c["min_m2_par_piece"], c["max_m2_par_piece"])
+    taille_serie = d.groupby(["date_mutation", d["adresse_nom_voie"].fillna("")])["id_mutation"].transform("size")
+    d["vente_serie"] = taille_serie.ge(c["serie_min_ventes"]) & d["adresse_nom_voie"].notna()
+
     # Split chronologique AVANT de calculer quoi que ce soit à partir de la cible
     d["jeu"], debut_test = split_chronologique(d, cfg["split"]["test_months"])
 
     train_pm2 = d.loc[d["jeu"] == "train", "prix_m2"]
     bas, haut = train_pm2.quantile([c["price_m2_low_pct"], c["price_m2_high_pct"]])
+    coeur_bas, coeur_haut = train_pm2.quantile([c["core_low_pct"], c["core_high_pct"]])
     d = d[d["prix_m2"].between(bas, haut)]
     j.note(f"7. Prix au m² entre P{c['price_m2_low_pct'] * 100:g} et P{c['price_m2_high_pct'] * 100:g} "
            f"du train ({bas:.0f} – {haut:.0f} €/m²)", d)
+    d["coeur_marche"] = d["prix_m2"].between(coeur_bas, coeur_haut)
 
     tables = fit_reference_tables(d, cfg)
     d = add_model_features(d, tables)
     d = d[COLONNES_SORTIE].sort_values("date_mutation").reset_index(drop=True)
     d["nombre_pieces_principales"] = d["nombre_pieces_principales"].astype(int)
+    for col in ("coherent", "coeur_marche", "vente_serie"):
+        d[col] = d[col].astype(bool)
 
+    par_jeu = lambda col, valeur=True: {jeu: int((g[col] == valeur).sum()) for jeu, g in d.groupby("jeu")}  # noqa: E731
     resume = {
         "etapes": j.etapes,
         "nb_lignes": int(len(d)),
@@ -176,6 +195,12 @@ def preprocess(df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, dict, dict]:
         "periode": [str(d["date_mutation"].min().date()), str(d["date_mutation"].max().date())],
         "debut_test": str(debut_test.date()),
         "bornes_prix_m2": [round(float(bas), 1), round(float(haut), 1)],
+        # Itération 2 : ventes signalées (gardées dans les données)
+        "bornes_coeur_marche": [round(float(coeur_bas), 1), round(float(coeur_haut), 1)],
+        "regle_coherence_m2_par_piece": [c["min_m2_par_piece"], c["max_m2_par_piece"]],
+        "nb_coeur_marche": par_jeu("coeur_marche"),
+        "nb_incoherentes": par_jeu("coherent", False),
+        "nb_ventes_serie": par_jeu("vente_serie"),
         "prix_m2_global_train": round(tables["prix_m2_global"], 1),
         "nb_sections": int(d["section"].nunique()),
         "nb_sections_fiables": int(sum(n >= tables["ref_min_sales"] for n in tables["nb_ventes_section"].values())),

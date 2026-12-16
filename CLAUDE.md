@@ -24,18 +24,19 @@ TP « Estimation immobilière » (énoncé : `Exercice_ML_Estimation_Immobiliere
 |---|---|
 | Zone | **Limoges** uniquement (commune INSEE `87085`, département 87). Remplace Paris (choix du 15/12/2026). |
 | Données | DVF géolocalisées de **janvier 2021 à juin 2026** : 2021 → 2025 depuis l'index par commune `geo-dvf/latest`, + **1er semestre 2026** extrait du fichier national de la livraison d'octobre 2026 (data.gouv.fr). Fichiers bruts versionnés dans `data/raw/`. + **IPC mensuel INSEE** (série 011814630, base 2025) versionné dans `data/reference/ipc_insee.csv`. |
-| Environnement | Travail **en local** (venv Python 3.10). Pas de Colab. Les notebooks servent uniquement à l'EDA. `scipy` est épinglé en 1.14.1 (les wheels 1.15 ne se chargent pas sur macOS 27). |
+| Environnement | Travail **en local** (venv Python 3.10). Pas de Colab. Les notebooks servent uniquement à l'EDA. `scipy` est épinglé en 1.14.1 (les wheels 1.15 ne se chargent pas sur macOS 27). XGBoost et LightGBM demandent OpenMP sur macOS : `brew install libomp` (sinon `export DYLD_FALLBACK_LIBRARY_PATH=$PWD/.venv/lib/python3.10/site-packages/sklearn/.dylibs`). |
 | Code | Toute la logique est dans des scripts `src/*.py` lançables avec `python -m src.<module>` |
 | Configuration | Tous les paramètres (seuils, chemins, hyperparamètres) sont dans `config.yaml`, jamais en dur dans le code |
 | Biens | **Ventes d'appartements uniquement** (`nature_mutation == "Vente"`, `type_local == "Appartement"`) |
 | Locaux commerciaux | Les ventes qui contiennent aussi un `Local industriel. commercial ou assimilé` sont **exclues** (valeur foncière gonflée par le commerce). Choix du 15/12/2026. |
+| Préparation itération 2 | Les ventes sont **signalées, pas retirées** : `coherent` (≥ 1 pièce et 8 à 60 m² par pièce ; les incohérentes ne sont ni apprises ni prises comme référence), `coeur_marche` (prix au m² entre P5 et P95 du train), `vente_serie` (≥ 3 ventes le même jour dans la même voie). Le test garde ses 606 ventes. Choix du 16/12/2026. |
 | Prix de référence | Prix au m² médian **par section cadastrale** (`id_parcelle[:10]`), calculé sur le train uniquement (recalculé sur toutes les ventes pour le modèle servi réentraîné), repli sur la médiane globale sous `ref_min_sales` (10) ventes. Choix du 15/12/2026. |
-| Features | surface, pièces, **nombre de dépendances** (cave, parking : leur prix est inclus dans la vente), lat/lon, année, mois, code postal, prix de référence de la section (liste dans `config.yaml`) |
-| Modèles | **Un seul type de bien** (Appartement) : une baseline LinearRegression (surface et prix de référence en log, relation log-log de l'EDA) et un RandomForest. Métriques : RMSE, MAE, R² (+ MAPE, IC bootstrap) |
-| Modèle servi | Celui qui a le meilleur RMSE moyen en **validation croisée temporelle sur le train** (`model.selection: cv`) ; le test ne sert qu'à l'évaluation finale et à la porte de déploiement. Une fois évalué, il est **réentraîné sur toutes les ventes** (train + test, `model.refit_all: true`) pour connaître le 1er semestre 2026 (choix du 15/12/2026). Les métriques restent celles du modèle entraîné sans le test. |
+| Features | surface, pièces, **nombre de dépendances** (cave, parking : leur prix est inclus dans la vente), lat/lon, année, mois, code postal, prix de référence de la section ; depuis l'itération 2, **prix au m² médian des 10 ventes voisines** et leur distance moyenne (la vente elle-même exclue ; tables recalculées sur la seule partie d'entraînement de chaque découpage) pour les modèles à arbres (liste dans `config.yaml`) |
+| Modèles | **Un seul type de bien** (Appartement). Itération 2 : baseline LinearRegression (surface et prix de référence en log, relation log-log de l'EDA), arbre de décision, RandomForest, XGBoost, LightGBM et la moyenne RF + XGBoost + LightGBM (`src/modeles.py`). Les arbres apprennent le prix au m² (en log), multiplié ensuite par la surface. Grilles d'hyperparamètres et filtre d'entraînement (P1–P99 ou P5–P95) dans `config.yaml`. Métriques : **erreur médiane** (principale, sur toutes les ventes et sur le cœur de marché), RMSE, MAE, R², MAPE, part à ±20 %, IC bootstrap |
+| Modèle servi | Celui qui a la meilleure **erreur médiane sur le cœur de marché de la validation** (`model.selection: validation`, choix du 16/12/2026 ; avant : meilleur RMSE en validation croisée) ; le test ne sert qu'à l'évaluation finale et à la porte de déploiement. Une fois évalué, il est **réentraîné sur toutes les ventes** (train + test, `model.refit_all: true`) pour connaître le 1er semestre 2026 (choix du 15/12/2026). Les métriques restent celles du modèle entraîné sans le test. |
 | Projection dans le temps | Estimations possibles **jusqu'au 31/12/2026** (`projection.date_max`). Au-delà de la dernière vente vue par le modèle : année et mois figés au dernier mois connu, prix **actualisé avec l'IPC INSEE** (prolongé au rythme des 12 derniers mois après le dernier mois publié). Appliqué en CV, sur le test, dans la porte de déploiement et dans l'app (`src/features.projeter`). Choix du 15/12/2026. |
 | Cible | `valeur_fonciere`, apprise en log (`log_target: true`) |
-| Split | **Chronologique** : les 6 derniers mois (1er semestre 2026) forment le jeu de test |
+| Split | **Chronologique** : les 6 derniers mois (1er semestre 2026) forment le jeu de test ; depuis l'itération 2, les 6 derniers mois du train (2e semestre 2025, `split.validation_months`) servent de **validation** pour régler les modèles et choisir le modèle servi |
 | Déclencheur Phase B | **GitHub Actions** sur un push dans `data/incoming/**` (+ lancement manuel) |
 | Règle de déploiement | Le nouveau modèle n'est déployé que si son RMSE n'est pas pire de plus de 5 % que celui du modèle en prod, comparés sur les ventes du test que le modèle en prod n'a pas vues (repli sur son RMSE de test enregistré s'il y en a moins de 100) |
 | Application | **Streamlit** (choix du 15/12/2026, remplace Flask ; l'énoncé accepte « Flask ou équivalent ») : tableau de bord de l'entraînement, estimation, pipeline et versions. L'ancienne app Flask reste sur la branche `feature/flask-app`. |
@@ -77,6 +78,7 @@ Mettre à jour la colonne **Statut** à la fin de chaque partie (dans la branche
 | 10 | `feat-finish-project` | Rapport final [`docs/RAPPORT.md`](docs/RAPPORT.md) + captures `reports/figures/app_*.png` | ✅ terminée (à relire par le groupe) |
 | 11 | `feature/projection-2026` | Modèle servi réentraîné avec le 1er semestre 2026 (`models/v2`), estimations jusqu'au 31/12/2026 actualisées par l'IPC INSEE, porte de déploiement sur les ventes jamais vues, rapport § 5.6 | ✅ fusionnée (PR #8) |
 | 12 | `feature/presentation` | Présentation [`docs/presentation_bilan_v2.pptx`](docs/presentation_bilan_v2.pptx) : bilan v2, comparatif de 13 modèles (Lasso, Ridge, gradient boosting…), diagnostic de l'erreur médiane et pistes pour la prochaine itération | ✅ terminée (à relire par le groupe) |
+| 13 | `feature/iteration-2` | Itération 2 : préparation des données (cohérence, cœur de marché, ventes en série, prix des 10 voisines), validation, arbre / RF / XGBoost / LightGBM / moyenne réglés sur l'erreur médiane du cœur de marché, `models/v3` (LightGBM, 14,1 % sur le cœur, 15,5 % sur toutes les ventes), app et tests, [rapport ML](docs/rapport_ml_iteration2.docx) et [propositions pour l'itération 3](docs/propositions_iteration3.docx) (TDD) | ✅ terminée (à relire par le groupe) |
 
 
 ## Détail des parties restantes
@@ -145,9 +147,10 @@ python -m src.download              # données brutes Limoges → data/raw/ (dé
 python -m src.download --ipc        # met à jour l'IPC INSEE (data/reference/ipc_insee.csv), puis pipeline --force
 python -m src.preprocess --version v1   # nettoyage + split + features → data/processed/base.parquet, reports/preprocess_v1.json
 python -m src.quality --version v1      # porte de qualité → reports/quality_v1.json (code de sortie 1 si KO)
-python -m src.train                     # LinearRegression + RandomForest, CV temporelle → models/staging/
+python -m src.train                     # 6 modèles réglés sur la validation, CV temporelle → models/staging/ (≈ 4 min)
 python -m src.evaluate                  # métriques de test, importances, porte de déploiement → models/staging/metrics.json
 python -m src.package                   # models/staging → models/v<N>/ + models/registry.json
+python -m src.figures_iteration2        # figures du rapport ML de l'itération 2 → reports/figures/it2_*.png
 python -m src.pipeline                  # pipeline complet si un lot est dans data/incoming/ (--force : réentraîner quand même)
 python -m src.demo_phase_b              # démo Phase B dans un dossier temporaire (le dépôt n'est pas modifié)
 python -m pytest -q                     # tests
