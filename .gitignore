@@ -25,3 +25,6 @@ reports/.pipeline.lock
 
 # Claude Code : réglages personnels (le réglage partagé .claude/settings.json est versionné)
 .claude/settings.local.json
+
+# Fichiers verrous de Word / Office (~$nom.docx), créés quand un document est ouvert
+~$*

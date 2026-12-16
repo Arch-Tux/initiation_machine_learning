@@ -9,28 +9,39 @@ appartement à Limoges (Haute-Vienne, commune 87085) à partir des données DVF,
 - **Rapport** : [`docs/RAPPORT.md`](docs/RAPPORT.md)
 - Ce qu'il reste à faire : [`docs/RESTE_A_FAIRE.md`](docs/RESTE_A_FAIRE.md). Plan commun et règles Git : [`CLAUDE.md`](CLAUDE.md).
 
-## Résultats (modèle servi : v2, Random Forest)
+## Résultats (modèle servi : v3, itération 2, LightGBM)
 
-| | RMSE | MAE | R² | Erreur médiane | À ±20 % du prix |
+Erreur médiane (indicateur principal) sur le test du 1er semestre 2026, jamais utilisé pour régler ni choisir :
+
+| Modèle | Validation, cœur de marché | Test, cœur de marché (551) | Test, toutes les ventes (606) | RMSE test | R² test |
 |---|---:|---:|---:|---:|---:|
-| Test (1er semestre 2026, 606 ventes) | 29 466 € | 18 286 € | 0,68 | 16,5 % | 58 % |
-| Validation croisée temporelle (train) | 25 310 € ± 833 | 17 266 € | 0,73 | — | — |
+| Régression linéaire (baseline) | 14,3 % | 15,3 % | 16,7 % | 28 274 € | 0,70 |
+| Arbre de décision | 12,9 % | 14,1 % | 15,9 % | 28 705 € | 0,69 |
+| Random Forest | 12,5 % | 13,8 % | 15,1 % | 27 369 € | 0,72 |
+| XGBoost | 12,7 % | 14,7 % | 15,7 % | 27 071 € | 0,73 |
+| **LightGBM (servi)** | **12,4 %** | **14,1 %** | **15,5 %** | **26 582 €** | **0,74** |
+| Moyenne RF + XGBoost + LightGBM | 12,7 % | 14,3 % | 15,5 % | 26 767 € | 0,73 |
 
-Baseline (régression linéaire log-log) : RMSE test 28 379 €, écart non significatif (IC 95 % bootstrap).
-Ces métriques sont celles du modèle entraîné jusqu'au 31/12/2025. Le modèle servi est ensuite réentraîné sur
-toutes les ventes (jusqu'au 30/06/2026) et estime jusqu'au 31/12/2026, avec une actualisation par l'IPC INSEE.
-Détails et limites dans le [rapport](docs/RAPPORT.md).
+Cœur de marché : ventes dont le prix au m² est entre P5 et P95 du train (865 – 2 477 €/m²). Le modèle servi est
+celui qui a la meilleure erreur médiane sur le cœur de marché de la **validation** (2e semestre 2025) ; son gain face
+à la baseline est significatif sur le test (IC 95 % bootstrap). Point de départ : la régression linéaire de
+l'itération 1 (v2) faisait 15,6 % sur le cœur de marché et 16,7 % sur toutes les ventes ; la baseline ci-dessus est la
+même régression réentraînée sur les données préparées de l'itération 2. Le modèle servi est ensuite réentraîné sur toutes
+les ventes (jusqu'au 30/06/2026) et estime jusqu'au 31/12/2026, avec une actualisation par l'IPC INSEE.
+Détails : [rapport ML de l'itération 2](docs/rapport_ml_iteration2.docx), [rapport de l'itération 1](docs/RAPPORT.md),
+[propositions pour l'itération 3](docs/propositions_iteration3.docx).
 
 ## Structure
 
 ```
 config.yaml          configuration centrale (zone, filtres, seuils, features, modèles, chemins)
-src/                 scripts : download, preprocess, features, quality, train, evaluate, package,
-                     pipeline (orchestrateur), predict (estimation), demo_phase_b (démo Phase B)
+src/                 scripts : download, preprocess, features, quality, modeles, train, evaluate, package,
+                     pipeline (orchestrateur), predict (estimation), demo_phase_b (démo Phase B),
+                     figures_iteration2 (figures du rapport ML)
 streamlit_app.py     point d'entrée de l'application
 app/                 pages Streamlit (entraînement, estimation, pipeline), graphiques, chargement des données
 notebooks/           analyse exploratoire (EDA)
-docs/                rapport, reste à faire
+docs/                rapports (itération 1 en Markdown, itération 2 en Word), stratégie, propositions, reste à faire
 tests/               tests (pytest + streamlit.testing)
 data/raw/            DVF brutes de Limoges (versionnées)
 data/processed/      jeu nettoyé (base.parquet, versionné pour le CI)
@@ -51,6 +62,8 @@ pip install -r requirements.txt
 ```
 
 Python 3.10. `scipy` est épinglé en 1.14.1 (les wheels 1.15 ne se chargent pas sur macOS 27).
+Sur macOS, XGBoost et LightGBM ont besoin d'OpenMP : `brew install libomp` (à défaut, lancer Python avec
+`DYLD_FALLBACK_LIBRARY_PATH=.venv/lib/python3.10/site-packages/sklearn/.dylibs`). Inutile sous Linux et dans le CI.
 
 ## Données
 
@@ -72,8 +85,8 @@ streamlit run streamlit_app.py      # http://localhost:8501, depuis la racine du
 
 | Page | Contenu |
 |---|---|
-| **Entraînement du modèle** | récapitulatif de l'entraînement, indicateurs de test vs baseline, validation croisée, prédit vs réel, erreurs par segment et carte, importance des variables, nettoyage et contrôles qualité, paramètres |
-| **Estimer un appartement** | surface, pièces, dépendances, rue ou GPS, date → prix, fourchette, second avis de la baseline, courbe prix / surface, ventes comparables |
+| **Entraînement du modèle** | récapitulatif de l'entraînement, indicateurs de test vs baseline (toutes les ventes et cœur de marché), tableau des 6 modèles, validation croisée, prédit vs réel, erreurs par segment et carte, importance des variables, nettoyage et contrôles qualité, paramètres, réglage sur la validation |
+| **Estimer un appartement** | surface, pièces, dépendances, rue ou GPS, date → prix, fourchette, prix au m² de la section et des 10 ventes voisines, second avis de la baseline (et des autres modèles), courbe prix / surface, ventes comparables |
 | **Pipeline et versions** | registre des versions, dépôt d'un lot, bouton « Relancer le pipeline », historique des runs |
 
 L'app sert la version `current` de `models/registry.json` et suit une nouvelle version sans redémarrage.
@@ -107,9 +120,10 @@ workflows : *Settings → Actions → General → Workflow permissions → Read 
 ```bash
 python -m src.preprocess --version v1   # nettoyage + split + features → data/processed/base.parquet
 python -m src.quality --version v1      # porte de qualité → reports/quality_v1.json (code de sortie 1 si KO)
-python -m src.train                     # LinearRegression + RandomForest, CV temporelle → models/staging/
+python -m src.train                     # réglage sur la validation, CV temporelle, 5 modèles + moyenne → models/staging/
 python -m src.evaluate                  # métriques de test, importances, porte de déploiement
 python -m src.package                   # models/staging → models/v<N>/ + models/registry.json
+python -m src.figures_iteration2        # figures du rapport ML → reports/figures/it2_*.png
 ```
 
 ## Tests
