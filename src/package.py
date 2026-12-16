@@ -70,7 +70,9 @@ def run(cfg: dict, version: str | None = None, declencheur: str = "manuel") -> d
         "date": datetime.now().isoformat(timespec="seconds"),
         "declencheur": declencheur,
         "modele_servi": servi,
-        "metriques_test": {k: metrics["test"][servi][k] for k in ("rmse", "mae", "r2", "mape")},
+        "metriques_test": {**{k: metrics["test"][servi][k] for k in ("rmse", "mae", "r2", "mape", "mdape")},
+                           **({"mdape_coeur": metrics["test_coeur"][servi]["mdape"]}
+                              if metrics.get("test_coeur") else {})},
         "nb_train": metrics["donnees"]["nb_train"],
         "nb_test": metrics["donnees"]["nb_test"],
         "periode": metrics["donnees"]["periode"],

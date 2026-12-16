@@ -10,6 +10,7 @@ VARIABLES = {
     "surface_reelle_bati": "Surface", "nombre_pieces_principales": "Pièces", "nb_dependances": "Dépendances",
     "latitude": "Latitude", "longitude": "Longitude", "annee": "Année", "mois": "Mois",
     "prix_m2_ref_section": "Prix au m² de la section", "code_postal": "Code postal",
+    "pm2_voisins": "Prix au m² des 10 voisins", "dist_voisins": "Distance aux voisins",
 }
 ICONES = {"ok": "✅ ok", "alerte": "⚠️ alerte", "erreur": "❌ erreur"}
 
@@ -27,9 +28,13 @@ choix = st.selectbox("Version du modèle", versions, index=versions.index(couran
 m = donnees.metrics(choix)
 entree = next(v for v in registry["versions"] if v["version"] == choix)
 servi = m["modele_servi"]
-autre = next(n for n in m["test"] if n != servi)
+# Comparaison avec la baseline (régression linéaire) ; versions de l'itération 1 : l'autre modèle
+autre = "linear_regression" if "linear_regression" in m["test"] and servi != "linear_regression" \
+    else next(n for n in m["test"] if n != servi)
 ent, d, t = m["entrainement"], m["donnees"], m["test"]
+tc = m.get("test_coeur") or {}
 infos_servi = ent["modeles"][servi]
+nom_m = lambda n: ent["modeles"].get(n, {}).get("nom") or g.NOMS.get(n, n)  # noqa: E731
 
 # --- Récapitulatif --------------------------------------------------------------------------------
 st.subheader("Récapitulatif de l'entraînement")
@@ -41,8 +46,17 @@ with st.container(border=True):
         f"({mois_annee(d['periode_test'][0])} → {mois_annee(d['periode_test'][1])}). "
         f"Sur ce test, l'erreur médiane est de **{pct(t[servi]['mdape'])}** et "
         f"**{pct(t[servi]['pct_a_20pct'], 0)}** des estimations tombent à ±20 % du prix réel. "
-        f"Il a été choisi parce qu'il a le {m.get('critere_selection', 'meilleur RMSE')}."
+        f"Il a été choisi parce qu'il a {m.get('critere_selection', 'le meilleur RMSE')}."
     )
+    if tc and "validation" in ent:
+        v = ent["validation"]
+        st.markdown(
+            f"**Itération 2** : les réglages de chaque modèle ont été choisis sur une **validation** "
+            f"({nombre(v['nb'])} ventes, {mois_annee(v['periode'][0])} → {mois_annee(v['periode'][1])}), le test "
+            f"n'a servi qu'une fois. Sur le **cœur de marché** du test ({nombre(d['nb_test_coeur'])} ventes dont le prix "
+            f"au m² est entre P5 et P95 du train), l'erreur médiane est de **{pct(tc[servi]['mdape'])}** "
+            f"(baseline : {pct(tc[autre]['mdape'])})."
+        )
     final = d.get("modele_servi")
     if final and final.get("refit"):
         st.markdown(
@@ -100,23 +114,44 @@ indicateur(k[5], "À ±20 % du prix", "pct_a_20pct", lambda v: pct(v, 0), 1, " p
            "Part des ventes du test dont le prix prédit est à ±20 % du prix réel.")
 st.caption("Sous chaque indicateur : écart avec la baseline (en vert quand le modèle servi fait mieux).")
 
+if tc:
+    st.markdown("**Cœur de marché** (prix au m² entre P5 et P95 du train : l'indicateur principal de l'itération 2)")
+    kc = st.columns(3)
+    ecart_coeur = tc[servi]["mdape"] - tc[autre]["mdape"]
+    kc[0].metric("Erreur médiane (cœur)", pct(tc[servi]["mdape"]),
+                 f"{'+' if ecart_coeur > 0 else ''}{nombre(ecart_coeur, 1)} pt" if round(ecart_coeur, 1) else None,
+                 delta_color="inverse", help="Erreur absolue médiane en % du prix, sur les ventes du cœur de marché.")
+    ecart20 = tc[servi]["pct_a_20pct"] - tc[autre]["pct_a_20pct"]
+    kc[1].metric("À ±20 % du prix (cœur)", pct(tc[servi]["pct_a_20pct"], 0),
+                 f"{'+' if ecart20 > 0 else ''}{nombre(ecart20, 1)} pt" if round(ecart20, 1) else None)
+    kc[2].metric("Ventes du cœur de marché", f"{nombre(d['nb_test_coeur'])} / {nombre(d['nb_test'])}")
+
 lignes = []
-for nom in (servi, autre):
-    cv = ent["modeles"][nom]["validation_croisee"]
-    tr = ent["modeles"][nom]["metriques_train"]
+for nom in [servi, *[n for n in t if n != servi]]:
+    infos = ent["modeles"][nom]
+    cv = infos["validation_croisee"]
+    tr = infos["metriques_train"]
     ic = m.get("bootstrap", {}).get("ic95", {}).get(nom, {}).get("rmse")
+    val = ent.get("validation", {}).get("resultats", {}).get(nom)
     lignes.append({
-        "Modèle": ent["modeles"][nom]["nom"] + (" (servi)" if nom == servi else ""),
+        "Modèle": nom_m(nom) + (" (servi)" if nom == servi else ""),
+        "Erreur médiane test": pct(t[nom]["mdape"]),
+        "Erreur médiane test (cœur)": pct(tc[nom]["mdape"]) if nom in tc else "—",
+        "Erreur médiane validation (cœur)": pct(val["mdape_coeur"]) if val and "mdape_coeur" in val else "—",
         "RMSE test": euros(t[nom]["rmse"]),
         "IC 95 % RMSE test": f"{euros(ic[0])} – {euros(ic[1])}" if ic else "—",
         "MAE test": euros(t[nom]["mae"]),
         "R² test": nombre(t[nom]["r2"], 3),
         "RMSE validation croisée": f"{euros(cv['moyenne']['rmse'])} ± {euros(cv['ecart_type']['rmse'])}",
-        "R² validation croisée": nombre(cv["moyenne"]["r2"], 3),
-        "RMSE entraînement": euros(tr["rmse"]),
         "R² entraînement": nombre(tr["r2"], 3),
     })
 st.dataframe(pd.DataFrame(lignes), hide_index=True, use_container_width=True)
+ecart_md = m.get("bootstrap", {}).get("ecart_mdape_coeur_servi_moins_autre", {}).get(autre)
+if ecart_md:
+    st.caption(
+        f"Écart d'erreur médiane {nom_m(servi)} − baseline sur le cœur de marché du test : IC 95 % bootstrap "
+        f"[{nombre(ecart_md['ic95'][0], 2)} ; {nombre(ecart_md['ic95'][1], 2)}] pt → "
+        f"{'différence significative' if ecart_md['significatif'] else 'différence non significative'}.")
 ecart = m.get("bootstrap", {}).get("ecart_rmse_servi_moins_autre", {}).get(autre)
 if ecart:
     st.caption(
@@ -128,35 +163,39 @@ if ecart:
 
 # --- Onglets de détail -----------------------------------------------------------------------------
 onglets = st.tabs(["Validation croisée", "Prédit vs réel", "Erreurs par segment", "Importance des variables",
-                   "Données et qualité", "Paramètres"])
+                   "Données et qualité", "Paramètres", "Réglage (validation)"])
 
 with onglets[0]:
     plis = []
     for nom, infos in ent["modeles"].items():
         for p in infos["validation_croisee"]["plis"]:
             plis.append({
-                "modele": g.NOMS[nom], "pli": p["pli"], "rmse": p["rmse"],
+                "modele": nom_m(nom), "nom": nom, "pli": p["pli"], "rmse": p["rmse"],
+                "mdape_txt": pct(p["mdape"]) if "mdape" in p else "—",
                 "periode": f"{mois_annee(p['debut_validation'])} → {mois_annee(p['fin_validation'])}",
                 "periode_longue": f"{date_fr(p['debut_validation'])} → {date_fr(p['fin_validation'])}",
                 "rmse_txt": euros(p["rmse"]), "mae_txt": euros(p["mae"]), "r2_txt": nombre(p["r2"], 3),
                 "nb_train_txt": nombre(p["nb_train"]),
             })
     plis = pd.DataFrame(plis)
-    st.altair_chart(g.validation_croisee(plis), use_container_width=True, theme=None)
+    st.altair_chart(g.validation_croisee(plis[plis["nom"].isin([servi, autre])]), use_container_width=True,
+                    theme=None)
     st.caption("Validation croisée temporelle (TimeSeriesSplit) sur le jeu d'entraînement : chaque pli entraîne sur "
                "le passé et valide sur la période suivante, comme le vrai test. Un RMSE stable d'un pli à l'autre "
-               "indique un modèle robuste dans le temps.")
-    with st.expander("Valeurs par pli"):
+               "indique un modèle robuste dans le temps. Graphique : modèle servi et baseline ; tous les modèles "
+               "dans le tableau.")
+    with st.expander("Valeurs par pli (tous les modèles)"):
         st.dataframe(plis.rename(columns={"modele": "Modèle", "pli": "Pli", "periode_longue": "Validation",
                                           "rmse_txt": "RMSE", "mae_txt": "MAE", "r2_txt": "R²",
-                                          "nb_train_txt": "Ventes d'entraînement"})
-                     [["Modèle", "Pli", "Validation", "Ventes d'entraînement", "RMSE", "MAE", "R²"]],
+                                          "mdape_txt": "Erreur médiane", "nb_train_txt": "Ventes d'entraînement"})
+                     [["Modèle", "Pli", "Validation", "Ventes d'entraînement", "Erreur médiane", "RMSE", "MAE", "R²"]],
                      hide_index=True, use_container_width=True)
 
 pred = donnees.predictions(choix)
 with onglets[1]:
-    nom = st.radio("Modèle", [servi, autre], format_func=lambda n: g.NOMS[n] + (" (servi)" if n == servi else ""),
-                   horizontal=True, key="modele_nuage")
+    nom = st.radio("Modèle", [servi, *[n for n in t if n != servi]],
+                   format_func=lambda n: nom_m(n) + (" (servi)" if n == servi else ""), horizontal=True,
+                   key="modele_nuage")
     tp = g.table_predictions(pred, f"pred_{nom}")
     c1, c2 = st.columns(2)
     with c1:
@@ -203,6 +242,13 @@ with onglets[2]:
                                          "biais_txt": "Biais médian", "n": "Ventes"})
                      [[choix_seg, "Modèle", "Ventes", "Erreur médiane", "Biais médian"]],
                      hide_index=True, use_container_width=True)
+    segs = m.get("segments")
+    if segs:
+        with st.expander("Segments suivis par l'itération 2 (tous les modèles)"):
+            st.dataframe(pd.DataFrame([{"Segment": seg, "Ventes": v["n"],
+                                        **{nom_m(n): pct(e) for n, e in v["mdape"].items()}}
+                                       for seg, v in segs.items()]), hide_index=True, use_container_width=True)
+            st.caption("Erreur absolue médiane en % du prix réel, sur les ventes du test de chaque segment.")
     st.markdown(f"**Carte des erreurs du {infos_servi['nom']}** (ventes du test, survoler un point pour le détail)")
     st.pydeck_chart(g.carte_erreurs(g.table_predictions(pred, f"pred_{servi}")), use_container_width=True)
     st.markdown(g.legende_rampe("Erreur absolue (prix prédit vs prix réel)"), unsafe_allow_html=True)
@@ -211,24 +257,25 @@ with onglets[3]:
     perm = []
     for nom, valeurs in m["importances"]["permutation"].items():
         for rang, (var, v) in enumerate(valeurs.items()):
-            perm.append({"variable": VARIABLES.get(var, var), "modele": g.NOMS[nom], "valeur": v["moyenne"],
+            perm.append({"variable": VARIABLES.get(var, var), "modele": nom_m(nom), "valeur": v["moyenne"],
                          "valeur_txt": f"{nombre(v['moyenne'], 4)} ± {nombre(v['ecart_type'], 4)}",
                          "rang": rang if nom == servi else 99})
     perm = pd.DataFrame(perm)
     c1, c2 = st.columns(2)
     with c1:
-        st.markdown("**Importance par permutation** (sur le test, les deux modèles)")
+        st.markdown("**Importance par permutation** (sur le test, modèle servi et baseline)")
         st.altair_chart(g.importances(perm, "Hausse du RMSE (en log) quand la variable est mélangée"),
                         use_container_width=True, theme=None)
         st.caption("On mélange une variable et on mesure combien l'erreur augmente : plus la barre est longue, plus le "
                    "modèle dépend de cette variable.")
     with c2:
-        st.markdown("**Importance par impureté** (Random Forest)")
-        imp = pd.DataFrame([{"variable": VARIABLES.get(var, var), "modele": g.NOMS["random_forest"], "valeur": v,
-                             "valeur_txt": pct(100 * v), "rang": i}
-                            for i, (var, v) in enumerate(m["importances"]["impurete_random_forest"].items())])
-        st.altair_chart(g.importances(imp, "Part de la réduction d'impureté", pourcentage=True), use_container_width=True, theme=None)
-        st.caption("Part de chaque variable dans les découpages des arbres (somme = 100 %).")
+        if m["importances"].get("impurete_random_forest"):
+            st.markdown("**Importance par impureté** (Random Forest)")
+            imp = pd.DataFrame([{"variable": VARIABLES.get(var, var), "modele": g.NOMS["random_forest"], "valeur": v,
+                                 "valeur_txt": pct(100 * v), "rang": i}
+                                for i, (var, v) in enumerate(m["importances"]["impurete_random_forest"].items())])
+            st.altair_chart(g.importances(imp, "Part de la réduction d'impureté", pourcentage=True), use_container_width=True, theme=None)
+            st.caption("Part de chaque variable dans les découpages des arbres (somme = 100 %).")
 
 with onglets[4]:
     net = d.get("nettoyage", {})
@@ -244,6 +291,18 @@ with onglets[4]:
         c2.metric("Prix au m² médian (train)", f"{nombre(net['prix_m2_global_train'])} €/m²")
         c3.metric("Sections cadastrales fiables", f"{net['nb_sections_fiables']} / {net['nb_sections']}",
                   help="Sections avec assez de ventes dans le train pour avoir leur propre prix de référence.")
+        if "bornes_coeur_marche" in net:
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Cœur de marché (P5 – P95 du train)",
+                      f"{nombre(net['bornes_coeur_marche'][0])} – {nombre(net['bornes_coeur_marche'][1])} €/m²")
+            inco = net["nb_incoherentes"]
+            c2.metric("Ventes incohérentes surface / pièces", nombre(sum(inco.values())),
+                      help=f"Moins d'une pièce ou hors de {net['regle_coherence_m2_par_piece'][0]} à "
+                           f"{net['regle_coherence_m2_par_piece'][1]} m² par pièce : gardées, mais ni pour apprendre "
+                           f"ni comme référence (train {inco.get('train', 0)}, test {inco.get('test', 0)}).")
+            serie = net["nb_ventes_serie"]
+            c3.metric("Ventes en série", nombre(sum(serie.values())),
+                      help="Au moins 3 ventes le même jour dans la même voie : suivies comme un segment.")
     q = donnees.qualite(choix)
     if q:
         st.markdown(f"**Contrôles qualité** — statut global : {ICONES.get(q['statut'], q['statut'])}")
@@ -265,8 +324,8 @@ with onglets[5]:
         st.write(", ".join(VARIABLES.get(v, v) for v in ent["features"]["numeriques"] + ent["features"]["categorielles"]))
         st.markdown("**Cible** : prix de vente " + ("appris en log (retour en euros pour les métriques)"
                                                    if ent["log_target"] else "en euros"))
-        st.markdown("**Hyperparamètres**")
-        st.json(ent["hyperparametres"], expanded=True)
+        st.markdown("**Hyperparamètres** (retenus en validation pour l'itération 2)")
+        st.json(ent["hyperparametres"], expanded=False)
     with c2:
         st.markdown("**Fichiers du modèle**")
         fichiers = pd.DataFrame([{"Fichier": f.name, "Taille": f"{nombre(f.stat().st_size / 1e6, 2)} Mo"}
@@ -274,3 +333,33 @@ with onglets[5]:
         st.dataframe(fichiers, hide_index=True, use_container_width=True)
         with st.expander("metrics.json complet"):
             st.json(m, expanded=False)
+
+with onglets[6]:
+    v = ent.get("validation")
+    if not v:
+        st.caption("Version de l'itération 1 : hyperparamètres fixés dans config.yaml, pas de réglage sur une "
+                   "validation.")
+    else:
+        st.markdown(
+            f"Chaque modèle est entraîné sur {nombre(v['nb_entrainement'])} ventes ({mois_annee(v['periode_entrainement'][0])}"
+            f" → {mois_annee(v['periode_entrainement'][1])}) avec chaque combinaison de sa grille et chaque filtre "
+            f"d'entraînement (P1 – P99 ou cœur de marché P5 – P95), puis jugé sur la validation "
+            f"({nombre(v['nb'])} ventes, dont {nombre(v['nb_coeur'])} au cœur de marché). Critère : {v['critere']}.")
+        choix_lignes = []
+        for nom, r in v["resultats"].items():
+            infos = ent["modeles"].get(nom, {})
+            choix_lignes.append({
+                "Modèle": nom_m(nom) + (" (servi)" if nom == servi else ""),
+                "Réglage retenu": ", ".join(f"{k} = {x}" for k, x in (infos.get("params") or {}).items()) or "—",
+                "Filtre d'entraînement": infos.get("filtre") or "—",
+                "Erreur médiane validation (cœur)": pct(r["mdape_coeur"]) if "mdape_coeur" in r else "—",
+                "Erreur médiane validation (toutes)": pct(r["mdape"]),
+                "Combinaisons essayées": len(v["reglage"].get(nom, {}).get("essais", [])) or "—",
+            })
+        st.dataframe(pd.DataFrame(choix_lignes), hide_index=True, use_container_width=True)
+        for nom, r in v["reglage"].items():
+            with st.expander(f"Toutes les combinaisons : {nom_m(nom)}"):
+                essais = pd.DataFrame([{**e["params"], "filtre": e["filtre"], "erreur médiane cœur (%)":
+                                        round(e["mdape_coeur"], 2), "erreur médiane (%)": round(e["mdape"], 2)}
+                                       for e in r["essais"]]).sort_values("erreur médiane cœur (%)")
+                st.dataframe(essais, hide_index=True, use_container_width=True)

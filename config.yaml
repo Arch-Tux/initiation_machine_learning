@@ -37,8 +37,22 @@ cleaning:
   # Outliers de prix au m² (percentiles calculés sur le jeu d'entraînement, appliqués partout)
   price_m2_low_pct: 0.01
   price_m2_high_pct: 0.99
+  # Itération 2 : cœur de marché = prix au m² entre P5 et P95 du train (865 – 2 477 €/m² sur 2021-2025).
+  # Les ventes hors cœur restent dans les données (test de 606 ventes inchangé) : le cœur sert d'indicateur principal
+  # et de filtre d'entraînement possible, choisi en validation pour chaque modèle (model.modeles.*.filtres).
+  core_low_pct: 0.05
+  core_high_pct: 0.95
+  # Règle de cohérence surface / pièces (itération 2) : au moins une pièce et 8 à 60 m² par pièce. Les ventes
+  # incohérentes sont isolées (colonne `coherent`) : ni dans l'entraînement, ni dans les tables de référence,
+  # mais gardées dans le test (on doit savoir les estimer).
+  min_m2_par_piece: 8
+  max_m2_par_piece: 60
+  # Ventes en série : au moins N ventes le même jour dans la même voie (programme neuf, vente à la découpe).
+  # Suivies comme un segment (colonne `vente_serie`), pas supprimées.
+  serie_min_ventes: 3
 
 features:
+  # Variables de l'itération 1 (baseline) ; les modèles à arbres y ajoutent les variables de voisinage
   numeric:
     - surface_reelle_bati
     - nombre_pieces_principales
@@ -53,10 +67,17 @@ features:
   # Prix au m² de référence par section cadastrale (id_parcelle[:10]), calculé sur le train uniquement.
   # Une section avec moins de `ref_min_sales` ventes (ou inconnue) prend la médiane globale.
   ref_min_sales: 10
+  # Itération 2 : prix au m² médian des `neighbors_k` ventes d'entraînement les plus proches (la vente elle-même
+  # exclue) et leur distance moyenne en km, calculés sur la seule partie qui sert à entraîner (pas de fuite).
+  neighbors: [pm2_voisins, dist_voisins]
+  neighbors_k: 10
 
 split:
   method: chronological
-  test_months: 6           # les 6 derniers mois servent de jeu de test
+  test_months: 6           # les 6 derniers mois servent de jeu de test (1er semestre 2026)
+  # Itération 2 : les 6 derniers mois du train servent de validation (2e semestre 2025) pour régler les
+  # hyperparamètres et choisir le modèle servi ; le test n'est utilisé qu'une fois, à la fin.
+  validation_months: 6
 
 projection:
   # Estimation dans le temps (décision du 15/12/2026). Un Random Forest ne sait pas extrapoler : au-delà de
@@ -96,25 +117,79 @@ quality:
 
 model:
   random_state: 42
-  log_target: true
-  cv_folds: 5              # validation croisée temporelle (TimeSeriesSplit) sur le train
-  linear_regression:
-    # Variables passées en log pour la baseline : la relation prix / surface est linéaire en log-log (EDA).
-    # Sans ça, exp(prédiction) explose pour les grandes surfaces.
-    log_features: [surface_reelle_bati, prix_m2_ref_section]
-  random_forest:
-    n_estimators: 200
-    max_depth: 20
-    min_samples_leaf: 3
-    n_jobs: -1
-  # Choix du modèle servi : "cv" = meilleur RMSE moyen en validation croisée temporelle sur le train
-  # (le test ne sert qu'à l'évaluation finale), "test" = meilleur RMSE sur le test
-  selection: cv
+  log_target: true         # cible apprise en log (prix ou prix au m² selon le modèle), métriques en euros
+  cv_folds: 5              # validation croisée temporelle (TimeSeriesSplit) sur le train, avec les réglages retenus
+  # Choix du modèle servi : "validation" = meilleure erreur médiane sur le cœur de marché de la validation
+  # (itération 2), "cv" = meilleur RMSE moyen en validation croisée, "test" = meilleur RMSE sur le test
+  selection: validation
   # Après l'évaluation, le modèle servi est réentraîné sur TOUTES les ventes (train + test), pour profiter
   # des données les plus récentes (1er semestre 2026). Les métriques restent celles du modèle entraîné sans le test.
   refit_all: true
+  # Modèles candidats. cible : "prix" (log du prix) ou "prix_m2" (log du prix au m², multiplié ensuite par la
+  # surface). voisins : ajoute features.neighbors. filtres : lignes d'entraînement essayées en validation
+  # (P1-P99 = toutes les ventes cohérentes, P5-P95 = cœur de marché). fixe : hyperparamètres fixés ;
+  # grille : hyperparamètres réglés sur la validation (toutes les combinaisons sont essayées).
+  modeles:
+    linear_regression:
+      # Baseline de l'itération 1 : la relation prix / surface est linéaire en log-log (EDA)
+      cible: prix
+      voisins: false
+      log_features: [surface_reelle_bati, prix_m2_ref_section]
+      filtres: [P1-P99]
+    decision_tree:
+      cible: prix_m2
+      voisins: true
+      filtres: [P1-P99, P5-P95]
+      grille:
+        max_depth: [6, 8, 10, 12, 15]
+        min_samples_leaf: [10, 20, 40]
+    random_forest:
+      cible: prix_m2
+      voisins: true
+      filtres: [P1-P99, P5-P95]
+      fixe:
+        n_estimators: 300
+        n_jobs: -1
+      grille:
+        max_features: [0.33, 0.5, 0.7, 1.0]
+        # pas de feuilles à 1 vente : le fichier dépasserait 50 Mo (limite GitHub de 100 Mo par fichier)
+        min_samples_leaf: [3, 5, 10]
+    xgboost:
+      cible: prix_m2
+      voisins: true
+      filtres: [P1-P99, P5-P95]
+      fixe:
+        n_estimators: 800
+        learning_rate: 0.03
+        subsample: 0.8
+        colsample_bytree: 0.8
+        tree_method: hist
+        n_jobs: -1
+      grille:
+        max_depth: [4, 6, 8]
+        min_child_weight: [1, 5]
+        objective: ["reg:squarederror", "reg:absoluteerror"]
+    lightgbm:
+      cible: prix_m2
+      voisins: true
+      filtres: [P1-P99, P5-P95]
+      fixe:
+        n_estimators: 800
+        learning_rate: 0.03
+        subsample: 0.8
+        subsample_freq: 1
+        colsample_bytree: 0.8
+        verbose: -1
+        n_jobs: -1
+      grille:
+        num_leaves: [15, 31, 63]
+        min_child_samples: [10, 30]
+        objective: [regression, l1]
+  # Moyenne des prédictions (en euros) de plusieurs modèles réglés : candidate comme les autres
+  moyenne:
+    membres: [random_forest, xgboost, lightgbm]
   bootstrap: 1000          # tirages pour les intervalles de confiance des métriques de test
-  permutation_repeats: 5   # importance des variables par permutation (sur le test)
+  permutation_repeats: 5   # importance des variables par permutation (sur le test, modèle servi et baseline)
   interval_quantiles: [0.1, 0.9]   # fourchette d'estimation (quantiles du ratio réel / prédit sur le test)
 
 deployment:
